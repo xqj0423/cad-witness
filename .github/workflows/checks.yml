@@ -15,8 +15,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      CHECK_ROOT: ${{ runner.temp }}/cad-witness-check
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,15 +24,17 @@ jobs:
           python-version: '3.12'
       - name: Isolate temporary files and caches
         run: |
-          $tempRoot = Join-Path $env:CHECK_ROOT 'tmp'
+          $checkRoot = Join-Path $env:RUNNER_TEMP 'cad-witness-check'
+          $tempRoot = Join-Path $checkRoot 'tmp'
           New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
           @(
+            "CHECK_ROOT=$checkRoot"
             "TEMP=$tempRoot"
             "TMP=$tempRoot"
             "TMPDIR=$tempRoot"
-            "UV_CACHE_DIR=$(Join-Path $env:CHECK_ROOT 'uv-cache')"
-            "PIP_CACHE_DIR=$(Join-Path $env:CHECK_ROOT 'pip-cache')"
-            "RUFF_CACHE_DIR=$(Join-Path $env:CHECK_ROOT 'ruff-cache')"
+            "UV_CACHE_DIR=$(Join-Path $checkRoot 'uv-cache')"
+            "PIP_CACHE_DIR=$(Join-Path $checkRoot 'pip-cache')"
+            "RUFF_CACHE_DIR=$(Join-Path $checkRoot 'ruff-cache')"
             "PYTHONDONTWRITEBYTECODE=1"
             "PYTHONUTF8=1"
           ) >> $env:GITHUB_ENV
