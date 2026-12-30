@@ -245,8 +245,14 @@ class DimensionsSpec(BaseModel):
         return _vec2_finite(v, "center_xy_mm")
 
 
+RECESS_FIELDS = {
+    "counterbore": ("counterbore_diameter_mm", "counterbore_depth_mm"),
+    "countersink": ("countersink_diameter_mm", "countersink_angle_deg"),
+}
+
+
 class HoleTolerancesSpec(BaseModel):
-    """Default explicit hole tolerances in mm applied when per-hole overrides are omitted."""
+    """Default explicit hole tolerances applied when per-hole overrides are omitted."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -255,12 +261,14 @@ class HoleTolerancesSpec(BaseModel):
     depth_mm: float | None = Field(
         default=None,
         description=(
-            "Symmetric ± blind hole depth tolerance in mm (>= 0; required when "
-            "blind holes exist without per-hole depth_tolerance_mm)."
+            "Symmetric ± blind or counterbore depth tolerance in mm (>= 0; required when "
+            "these holes exist without per-hole depth_tolerance_mm)."
         ),
     )
 
-    @field_validator("position_mm", "diameter_mm", "depth_mm", mode="before")
+    angle_deg: float | None = Field(default=None, description="Included countersink angle tolerance in degrees.")
+
+    @field_validator("position_mm", "diameter_mm", "depth_mm", "angle_deg", mode="before")
     @classmethod
     def _validate_nonneg(cls, v: Any, info: Any) -> float | None:
         if v is None:
@@ -272,10 +280,7 @@ class HoleTolerancesSpec(BaseModel):
 
 
 class HoleSpec(BaseModel):
-    """Single expected cylindrical hole entry.
-
-    v0.1 supports ±Z vertical through holes and flat-bottom blind holes.
-    """
+    """Single expected vertical hole, including unreleased recessed through holes."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -284,17 +289,19 @@ class HoleSpec(BaseModel):
     y_mm: float = Field(..., description="Expected hole axis Y coordinate in mm.")
     axis: Literal["+Z", "-Z"] = Field(..., description="Declared bore axis: +Z or -Z.")
     diameter_mm: float = Field(..., description="Expected hole diameter in mm (> 0).")
-    kind: Literal["through", "blind"] = Field(
-        ...,
-        description="Hole type: 'through' or flat-bottom 'blind'.",
-    )
+    kind: Literal["through", "blind", "counterbore", "countersink"]
+    counterbore_diameter_mm: float | None = Field(default=None, gt=0)
+    counterbore_depth_mm: float | None = Field(default=None, gt=0)
+    countersink_diameter_mm: float | None = Field(default=None, gt=0)
+    countersink_angle_deg: float | None = Field(default=None, gt=0, lt=180)
+    angle_tolerance_deg: float | None = Field(default=None, ge=0)
     depth_mm: float | None = Field(
         default=None,
         description="Expected blind hole depth in mm (required for kind='blind', forbidden for kind='through').",
     )
     opening: Literal["+Z", "-Z"] | None = Field(
         default=None,
-        description="Cap side where a blind hole opens ('+Z' or '-Z'; required for kind='blind').",
+        description="Opening side of a blind hole or the larger end of a recessed hole.",
     )
     position_tolerance_mm: float | None = Field(
         default=None,
@@ -306,7 +313,7 @@ class HoleSpec(BaseModel):
     )
     depth_tolerance_mm: float | None = Field(
         default=None,
-        description="Optional per-hole blind depth tolerance override in mm (>= 0).",
+        description="Optional per-hole blind or counterbore depth tolerance override in mm (>= 0).",
     )
 
     @field_validator("id")
@@ -329,6 +336,14 @@ class HoleSpec(BaseModel):
         if val <= 0.0:
             raise ValueError("diameter_mm must be > 0")
         return val
+
+    @field_validator(
+        "counterbore_diameter_mm", "counterbore_depth_mm", "countersink_diameter_mm",
+        "countersink_angle_deg", "angle_tolerance_deg", mode="before",
+    )
+    @classmethod
+    def _validate_recess_number(cls, v: Any, info: Any) -> float:
+        return _require_finite_number(v, info.field_name)
 
     @field_validator("depth_mm", mode="before")
     @classmethod
@@ -354,15 +369,33 @@ class HoleSpec(BaseModel):
 
     @model_validator(mode="after")
     def _validate_kind_fields(self) -> HoleSpec:
+        for kind, names in RECESS_FIELDS.items():
+            if self.kind != kind and self.model_fields_set.intersection(names):
+                raise ValueError(f"hole '{self.id}': {self.kind} cannot declare {kind} fields")
+        if self.kind != "countersink" and "angle_tolerance_deg" in self.model_fields_set:
+            raise ValueError(f"hole '{self.id}': angle_tolerance_deg requires countersink")
+        if self.kind != "through" and self.opening is None:
+            raise ValueError(f"hole '{self.id}': {self.kind} hole requires explicit opening ('+Z' or '-Z')")
         if self.kind == "blind":
             if self.depth_mm is None:
                 raise ValueError(f"hole '{self.id}': blind hole requires explicit depth_mm")
-            if self.opening is None:
-                raise ValueError(f"hole '{self.id}': blind hole requires explicit opening ('+Z' or '-Z')")
-        else:
-            if "depth_mm" in self.model_fields_set:
-                raise ValueError(f"hole '{self.id}': through hole must not set depth_mm")
+        elif "depth_mm" in self.model_fields_set:
+            raise ValueError(f"hole '{self.id}': {self.kind} hole must not set depth_mm")
+        if self.kind in RECESS_FIELDS:
+            for name in RECESS_FIELDS[self.kind]:
+                if getattr(self, name) is None:
+                    raise ValueError(f"hole '{self.id}': {self.kind} requires {name}")
+            if self.outer_diameter_mm <= self.diameter_mm:
+                raise ValueError(f"hole '{self.id}': {self.kind}_diameter_mm must exceed diameter_mm")
         return self
+
+    @property
+    def outer_diameter_mm(self) -> float | None:
+        return self.counterbore_diameter_mm or self.countersink_diameter_mm
+
+    @property
+    def measured_depth_mm(self) -> float | None:
+        return self.counterbore_depth_mm if self.kind == "counterbore" else self.depth_mm
 
     @property
     def axis_vector(self) -> tuple[float, float, float]:
@@ -493,7 +526,7 @@ class SpecificationV01(BaseModel):
     )
     hole_tolerances: HoleTolerancesSpec | None = Field(
         default=None,
-        description="Default hole tolerances (position_mm, diameter_mm, optional depth_mm).",
+        description="Default hole tolerances (position_mm, diameter_mm, optional depth_mm and angle_deg).",
     )
     topology: TopologySpec = Field(
         default_factory=TopologySpec,
@@ -562,7 +595,7 @@ class SpecificationV01(BaseModel):
                     f"hole '{hole.id}' missing explicit diameter tolerance "
                     "(set hole.diameter_tolerance_mm or hole_tolerances.diameter_mm)"
                 )
-            if hole.kind == "blind":
+            if hole.kind in ("blind", "counterbore"):
                 dep_tol = (
                     hole.depth_tolerance_mm
                     if hole.depth_tolerance_mm is not None
@@ -570,15 +603,29 @@ class SpecificationV01(BaseModel):
                 )
                 if dep_tol is None:
                     raise ValueError(
-                        f"blind hole '{hole.id}' missing explicit depth tolerance "
+                        f"{hole.kind} hole '{hole.id}' missing explicit depth tolerance "
                         "(set hole.depth_tolerance_mm or hole_tolerances.depth_mm)"
                     )
-                if hole.depth_mm is not None and hole.depth_mm >= dim.thickness_mm:
+                if hole.measured_depth_mm >= dim.thickness_mm:
                     raise ValueError(
-                        f"blind hole '{hole.id}' depth_mm ({hole.depth_mm}) must be "
+                        f"{hole.kind} hole '{hole.id}' depth_mm ({hole.measured_depth_mm}) must be "
                         f"strictly less than part thickness_mm ({dim.thickness_mm})"
                     )
+            if hole.kind == "countersink":
+                if self.effective_angle_tolerance(hole) is None:
+                    raise ValueError(f"countersink '{hole.id}' missing explicit angle tolerance")
+                slope = math.tan(math.radians(hole.countersink_angle_deg / 2))
+                radius_change = (hole.countersink_diameter_mm - hole.diameter_mm) / 2
+                if slope <= 0 or not 0 < radius_change / slope < dim.thickness_mm:
+                    raise ValueError(f"countersink '{hole.id}' derived depth must be strictly less than thickness_mm")
         return self
+
+    def effective_angle_tolerance(self, hole: HoleSpec) -> float | None:
+        if hole.kind != "countersink":
+            return None
+        if hole.angle_tolerance_deg is not None:
+            return hole.angle_tolerance_deg
+        return self.hole_tolerances.angle_deg if self.hole_tolerances else None
 
     def effective_hole_tolerances(self, hole: HoleSpec) -> tuple[float, float, float | None]:
         """Return resolved (position_mm, diameter_mm, depth_mm | None) for a hole."""
@@ -593,7 +640,7 @@ class SpecificationV01(BaseModel):
             else self.hole_tolerances.diameter_mm  # type: ignore[union-attr]
         )
         dep: float | None = None
-        if hole.kind == "blind":
+        if hole.kind in ("blind", "counterbore"):
             dep = (
                 hole.depth_tolerance_mm
                 if hole.depth_tolerance_mm is not None
@@ -766,14 +813,26 @@ def export_spec_json_schema() -> dict[str, Any]:
         },
         "else": {"not": {"required": ["depth_mm"]}},
     }]
-    for default_name, override, blind in (
-        ("position_mm", "position_tolerance_mm", False),
-        ("diameter_mm", "diameter_tolerance_mm", False),
-        ("depth_mm", "depth_tolerance_mm", True),
+    for recess, names in RECESS_FIELDS.items():
+        forbidden = names + (("angle_tolerance_deg",) if recess == "countersink" else ())
+        definitions["HoleSpec"]["allOf"].append({
+            "if": kind(recess),
+            "then": {
+                "required": [*names, "opening"],
+                "properties": {**dict.fromkeys(names, positive), "opening": {"enum": ["+Z", "-Z"]}},
+            },
+            "else": {"not": {"anyOf": [{"required": [name]} for name in forbidden]}},
+        })
+    definitions["HoleSpec"]["properties"]["angle_tolerance_deg"].update(nonnegative)
+    for default_name, override, kinds in (
+        ("position_mm", "position_tolerance_mm", ()),
+        ("diameter_mm", "diameter_tolerance_mm", ()),
+        ("depth_mm", "depth_tolerance_mm", ("blind", "counterbore")),
+        ("angle_deg", "angle_tolerance_deg", ("countersink",)),
     ):
         holes = require_numeric(override)
-        if blind:
-            holes = {"if": kind("blind"), "then": holes}
+        if kinds:
+            holes = {"if": {"anyOf": [kind(k) for k in kinds]}, "then": holes}
         schema["allOf"].append({
             "if": {"not": {
                 "required": ["hole_tolerances"],
@@ -785,7 +844,7 @@ def export_spec_json_schema() -> dict[str, Any]:
     for model, names, constraints in (
         ("DimensionsSpec", ("length_x_mm", "width_y_mm", "outer_diameter_mm", "thickness_mm"), positive),
         ("DimensionTolerancesSpec", ("envelope_mm", "center_xy_mm", "outer_diameter_mm", "thickness_mm"), nonnegative),
-        ("HoleTolerancesSpec", ("position_mm", "diameter_mm", "depth_mm"), nonnegative),
+        ("HoleTolerancesSpec", ("position_mm", "diameter_mm", "depth_mm", "angle_deg"), nonnegative),
         ("HoleSpec", ("position_tolerance_mm", "diameter_tolerance_mm", "depth_tolerance_mm"), nonnegative),
         ("HoleSpec", ("diameter_mm", "depth_mm"), positive),
         ("TopologySpec", ("solid_count", "face_count", "edge_count"), {"type": "integer", "minimum": 1}),

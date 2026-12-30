@@ -25,6 +25,35 @@ Machine-readable JSON Schemas (Draft 2020-12) are exported at:
   - `comparison_policy.float_guard_mm`: exactly `1e-9` mm (`closed_interval`).
 
 
+### Recessed through holes (v0.2 preview, unreleased)
+
+The development build also accepts `counterbore` and `countersink` with the existing `schema_version` of `"0.1"`. These kinds are outside the released v0.1 scope. Keep the same `id`, `x_mm`, `y_mm`, and `axis` as a through hole. The smaller through diameter is always `diameter_mm`. Set `opening` to the end with the larger diameter, `"+Z"` for the upper face or `"-Z"` for the lower face.
+
+- A `counterbore` requires `counterbore_diameter_mm > diameter_mm` and `0 < counterbore_depth_mm < thickness_mm`. Depth runs from the opening to the flat annular shoulder.
+- A `countersink` requires `countersink_diameter_mm > diameter_mm` and an **included** `countersink_angle_deg` strictly between 0° and 180°. The derived depth `(countersink_diameter_mm - diameter_mm) / (2 × tan(countersink_angle_deg / 2))`, with the angle in degrees, must be less than `thickness_mm`. Omit depth fields for a countersink.
+- Use `hole_tolerances.position_mm` for radial XY deviation and `diameter_mm` for both diameters. Use `depth_mm` for counterbore depth and `angle_deg` for the full countersink angle. Per-hole `position_tolerance_mm`, `diameter_tolerance_mm`, `depth_tolerance_mm` and `angle_tolerance_deg` override the applicable defaults. All applicable tolerances must be explicit and nonnegative.
+
+For example, replace `hole_tolerances` and `holes` in the 12 mm plate in Example 2 with these fields. The lower countersink has a derived depth of 3 mm.
+
+```json
+{
+  "hole_tolerances": {"position_mm": 0.05, "diameter_mm": 0.05, "depth_mm": 0.05, "angle_deg": 0.5},
+  "holes": [
+    {
+      "id": "H1", "kind": "counterbore", "x_mm": 20, "y_mm": 30, "axis": "+Z",
+      "diameter_mm": 8, "counterbore_diameter_mm": 14, "counterbore_depth_mm": 4, "opening": "+Z"
+    },
+    {
+      "id": "H2", "kind": "countersink", "x_mm": 60, "y_mm": 30, "axis": "+Z",
+      "diameter_mm": 8, "countersink_diameter_mm": 14, "countersink_angle_deg": 90, "opening": "-Z",
+      "angle_tolerance_deg": 0.25
+    }
+  ]
+}
+```
+
+Python validates the diameter and thickness comparisons at input time (exit 2). Both workers must identify a through pilot and a coaxial recess. Worker B checks the shared circular rims of the annular shoulder or conical face and the span between external caps. An unrecognized or mismatched structure is unsupported (exit 3). A recognized hole with an out-of-tolerance measurement or reversed opening fails (exit 1).
+
 ### Cross-field validation
 
 Use only the fields and tolerance names for the selected part branch. Omit fields belonging to the other branch, even when their value would be null. Through holes omit `depth_mm`. Blind holes declare `depth_mm` and `opening` and resolve a finite, nonnegative depth tolerance from their own override or `hole_tolerances.depth_mm`. `envelope_mm` covers both rectangular length and width. The origin is the rectangular minimum bounding-box corner or the circular flange's axis center on the bottom plane. Validity and topology closure switches are fixed to `true`. The float guard is exactly `1e-9 mm`.
@@ -135,6 +164,10 @@ Every single-part report contains:
 A formal non-input-error report is bound to the parsed spec and its exact input-byte digest. `derive_spec_expectations` yields canonical dimension, hole and topology expectations for a verifier. `serialize_report_json` verifies the independent binding and requires an index-aligned binding list for a batch. Exact Decimal raw-delta checks and comparisons to the bound spec run in Python. JSON Schema validates the report structure and constraints expressible within the document.
 
 Worker B's report observation has separate `inspection` and `supplement` objects. Measurements refer to this observation of the same STEP bytes. A measured hole finding supplies independent Worker A and Worker B indices when a source has multiple candidates. Index zero may be implicit for a single candidate. Position and diameter entries for the same nominal hole must refer to the same pair. A recorded failure requires a measurement outside its acceptance rule or a documented missing or extra feature. A check that did not run carries no geometry findings.
+
+For unreleased recessed holes, `hole_diameters` retains `expected_mm`, `actual_mm`, `delta_mm` and `tolerance_mm` for the pilot. The larger diameter uses `expected_outer_diameter_mm`, `actual_outer_diameter_mm`, `delta_outer_diameter_mm` and `outer_diameter_tolerance_mm`. The `hole_positions` entry records XY and opening, plus the existing depth fields for a counterbore or `expected_angle_deg`, `actual_angle_deg`, `delta_angle_deg` and `angle_tolerance_deg` for a countersink. The cone half-angle is compared with half the specified full angle and half its tolerance. Reports use full angles and signed scalar deltas (actual minus expected).
+
+In Worker B’s `supplement.raw_holes`, `face_count` counts the pilot cylinder faces and `recess_face_count` counts the wider cylinder or cone faces (zero for ordinary holes). Split recess walls must share an axis and axial limits, match the same radii at both ends, and cover one complete turn without gaps or overlaps. Each shoulder rim must adjoin the corresponding wall. Cone patches must also be connected and share a half-angle.
 
 Each check earns its own `PASS`. A passing check must fully cover its specification even when another check makes the report `FAIL` or `UNSUPPORTED`. A matched source index belongs to one nominal hole across both tables. Extra holes may reference only unused Worker B indices.
 

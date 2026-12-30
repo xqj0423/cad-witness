@@ -535,6 +535,18 @@
           "default": null,
           "title": "Actual Mm"
         },
+        "actual_outer_diameter_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Outer Diameter Mm"
+        },
         "angular_coverage_deg": {
           "anyOf": [
             {
@@ -559,6 +571,18 @@
           "default": null,
           "title": "Delta Mm"
         },
+        "delta_outer_diameter_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delta Outer Diameter Mm"
+        },
         "evidence_source": {
           "anyOf": [
             {
@@ -575,6 +599,18 @@
           "title": "Expected Mm",
           "type": "number"
         },
+        "expected_outer_diameter_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Outer Diameter Mm"
+        },
         "hole_id": {
           "title": "Hole Id",
           "type": "string"
@@ -590,6 +626,18 @@
           ],
           "default": null,
           "title": "Merged Face Count"
+        },
+        "outer_diameter_tolerance_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outer Diameter Tolerance Mm"
         },
         "repair_hint": {
           "anyOf": [
@@ -787,6 +835,16 @@
             "properties": {
               "holes": {
                 "items": {
+                  "if": {
+                    "properties": {
+                      "expected_outer_diameter_mm": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "expected_outer_diameter_mm"
+                    ]
+                  },
                   "properties": {
                     "actual_mm": {
                       "exclusiveMinimum": 0,
@@ -818,7 +876,32 @@
                     "delta_mm",
                     "tolerance_mm",
                     "evidence_source"
-                  ]
+                  ],
+                  "then": {
+                    "properties": {
+                      "actual_outer_diameter_mm": {
+                        "exclusiveMinimum": 0,
+                        "type": "number"
+                      },
+                      "delta_outer_diameter_mm": {
+                        "type": "number"
+                      },
+                      "expected_outer_diameter_mm": {
+                        "exclusiveMinimum": 0,
+                        "type": "number"
+                      },
+                      "outer_diameter_tolerance_mm": {
+                        "minimum": 0,
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "expected_outer_diameter_mm",
+                      "actual_outer_diameter_mm",
+                      "delta_outer_diameter_mm",
+                      "outer_diameter_tolerance_mm"
+                    ]
+                  }
                 }
               }
             },
@@ -861,8 +944,20 @@
     },
     "HolePositionEvidence": {
       "additionalProperties": false,
-      "description": "Per-hole position and blind-depth evidence with actionable repair direction.",
+      "description": "Per-hole position, opening, depth and angle evidence with actionable repair direction.",
       "properties": {
+        "actual_angle_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Angle Deg"
+        },
         "actual_axis": {
           "anyOf": [
             {
@@ -938,6 +1033,30 @@
           "default": null,
           "title": "Actual Xy Mm"
         },
+        "angle_tolerance_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Angle Tolerance Deg"
+        },
+        "delta_angle_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delta Angle Deg"
+        },
         "delta_depth_mm": {
           "anyOf": [
             {
@@ -997,6 +1116,18 @@
           ],
           "default": null,
           "title": "Evidence Source"
+        },
+        "expected_angle_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Angle Deg"
         },
         "expected_axis": {
           "anyOf": [
@@ -1084,7 +1215,9 @@
         "kind": {
           "enum": [
             "through",
-            "blind"
+            "blind",
+            "counterbore",
+            "countersink"
           ],
           "title": "Kind",
           "type": "string"
@@ -1370,10 +1503,68 @@
               },
               "holes": {
                 "items": {
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "countersink"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "actual_angle_deg": {
+                            "exclusiveMaximum": 180,
+                            "exclusiveMinimum": 0,
+                            "type": "number"
+                          },
+                          "actual_opening": {
+                            "enum": [
+                              "+Z",
+                              "-Z"
+                            ]
+                          },
+                          "angle_tolerance_deg": {
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "delta_angle_deg": {
+                            "type": "number"
+                          },
+                          "expected_angle_deg": {
+                            "exclusiveMaximum": 180,
+                            "exclusiveMinimum": 0,
+                            "type": "number"
+                          },
+                          "expected_opening": {
+                            "enum": [
+                              "+Z",
+                              "-Z"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "expected_angle_deg",
+                          "actual_angle_deg",
+                          "delta_angle_deg",
+                          "angle_tolerance_deg",
+                          "expected_opening",
+                          "actual_opening"
+                        ]
+                      }
+                    }
+                  ],
                   "if": {
                     "properties": {
                       "kind": {
-                        "const": "blind"
+                        "enum": [
+                          "blind",
+                          "counterbore"
+                        ]
                       }
                     },
                     "required": [
@@ -1976,6 +2167,39 @@
       "additionalProperties": false,
       "allOf": [
         {
+          "else": {
+            "properties": {
+              "recess_face_count": {
+                "const": 0
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "counterbore",
+                  "countersink"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "recess_face_count": {
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "recess_face_count"
+            ]
+          }
+        },
+        {
           "if": {
             "properties": {
               "is_full_360": {
@@ -2082,6 +2306,8 @@
           "enum": [
             "through",
             "blind",
+            "counterbore",
+            "countersink",
             "unclassified"
           ],
           "title": "Kind",
@@ -2102,9 +2328,55 @@
           ],
           "title": "Opening"
         },
+        "outer_diameter_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outer Diameter Mm"
+        },
         "radius_mm": {
           "title": "Radius Mm",
           "type": "number"
+        },
+        "recess_depth_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recess Depth Mm"
+        },
+        "recess_face_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Recess Face Count",
+          "type": "integer"
+        },
+        "semi_angle_deg": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 90,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semi Angle Deg"
         },
         "z_max_mm": {
           "title": "Z Max Mm",
@@ -5147,6 +5419,16 @@
                     "properties": {
                       "holes": {
                         "items": {
+                          "if": {
+                            "properties": {
+                              "expected_outer_diameter_mm": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "expected_outer_diameter_mm"
+                            ]
+                          },
                           "properties": {
                             "actual_mm": {
                               "exclusiveMinimum": 0,
@@ -5178,7 +5460,32 @@
                             "delta_mm",
                             "tolerance_mm",
                             "evidence_source"
-                          ]
+                          ],
+                          "then": {
+                            "properties": {
+                              "actual_outer_diameter_mm": {
+                                "exclusiveMinimum": 0,
+                                "type": "number"
+                              },
+                              "delta_outer_diameter_mm": {
+                                "type": "number"
+                              },
+                              "expected_outer_diameter_mm": {
+                                "exclusiveMinimum": 0,
+                                "type": "number"
+                              },
+                              "outer_diameter_tolerance_mm": {
+                                "minimum": 0,
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "expected_outer_diameter_mm",
+                              "actual_outer_diameter_mm",
+                              "delta_outer_diameter_mm",
+                              "outer_diameter_tolerance_mm"
+                            ]
+                          }
                         }
                       }
                     },
@@ -5244,10 +5551,68 @@
                       },
                       "holes": {
                         "items": {
+                          "allOf": [
+                            {
+                              "if": {
+                                "properties": {
+                                  "kind": {
+                                    "const": "countersink"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              },
+                              "then": {
+                                "properties": {
+                                  "actual_angle_deg": {
+                                    "exclusiveMaximum": 180,
+                                    "exclusiveMinimum": 0,
+                                    "type": "number"
+                                  },
+                                  "actual_opening": {
+                                    "enum": [
+                                      "+Z",
+                                      "-Z"
+                                    ]
+                                  },
+                                  "angle_tolerance_deg": {
+                                    "minimum": 0,
+                                    "type": "number"
+                                  },
+                                  "delta_angle_deg": {
+                                    "type": "number"
+                                  },
+                                  "expected_angle_deg": {
+                                    "exclusiveMaximum": 180,
+                                    "exclusiveMinimum": 0,
+                                    "type": "number"
+                                  },
+                                  "expected_opening": {
+                                    "enum": [
+                                      "+Z",
+                                      "-Z"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "expected_angle_deg",
+                                  "actual_angle_deg",
+                                  "delta_angle_deg",
+                                  "angle_tolerance_deg",
+                                  "expected_opening",
+                                  "actual_opening"
+                                ]
+                              }
+                            }
+                          ],
                           "if": {
                             "properties": {
                               "kind": {
-                                "const": "blind"
+                                "enum": [
+                                  "blind",
+                                  "counterbore"
+                                ]
                               }
                             },
                             "required": [

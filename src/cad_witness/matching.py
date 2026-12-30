@@ -12,7 +12,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from .constants import DUAL_SOURCE_CONFLICT_THRESHOLD_MM, TIE_EPS_MM, is_measured_z_axis
-from .observations import RawHoleObservation, WorkerAHole
+from .observations import RECESSED_KINDS, RawHoleObservation, WorkerAHole, recess_agrees
 
 MAX_TIED_ASSIGNMENTS = 64
 CONFLICT_LIMIT = Decimal(str(DUAL_SOURCE_CONFLICT_THRESHOLD_MM))
@@ -40,7 +40,8 @@ def _compatible(a: WorkerAHole, b: RawHoleObservation) -> bool:
     return (
         within_source_xy((a.x, a.y), b.center_xy_mm)
         and a.type == b.kind
-        and abs(Decimal(str(a.diameter)) - Decimal(str(b.diameter_mm))) <= CONFLICT_LIMIT
+        and (b.kind not in RECESSED_KINDS or recess_agrees(a, b))
+        and abs(Decimal(str(a.bore_diameter_mm)) - Decimal(str(b.diameter_mm))) <= CONFLICT_LIMIT
         and (
             a.type != "blind"
             or (a.opening == b.opening and abs(Decimal(str(a.depth)) - Decimal(str(b.depth_mm))) <= CONFLICT_LIMIT)
@@ -49,12 +50,18 @@ def _compatible(a: WorkerAHole, b: RawHoleObservation) -> bool:
 
 
 def reconcile_holes(a: list[WorkerAHole], b: list[RawHoleObservation]) -> list[ObservedHole]:
+    for h in a:
+        if h.type in RECESSED_KINDS:
+            if not h.through or len(h.stages or ()) != 2:
+                raise HoleMatchingError(f"{h.type} requires a two-stage through bore")
+        elif h.type not in {"through", "blind"} or len(h.stages or ()) != 1:
+            raise HoleMatchingError("Worker A did not identify a supported bore structure")
+        if not is_measured_z_axis(h.axis):
+            raise HoleMatchingError("Worker A hole axis is not vertical")
     if len(a) != len(b):
-        raise HoleMatchingError("Worker A and B hole counts conflict")
-    if any(h.type not in {"through", "blind"} or len(h.stages or ()) != 1 or not is_measured_z_axis(h.axis) for h in a):
-        raise HoleMatchingError("Worker A hole is outside the single-stage vertical bore scope")
+        raise HoleMatchingError("Worker A and B hole counts conflict: check coaxial walls and annular shoulders")
     if any(
-        h.kind not in {"through", "blind"}
+        h.kind not in {"through", "blind", *RECESSED_KINDS}
         or not h.is_full_360
         or not h.continuous_axial_wall
         or not is_measured_z_axis(h.axis)
@@ -69,7 +76,7 @@ def reconcile_holes(a: list[WorkerAHole], b: list[RawHoleObservation]) -> list[O
         if any(within_source_xy(xy, y) for i, xy in enumerate(centers) for y in centers[:i]):
             raise HoleMatchingError("Two holes within 0.001 mm in one worker make source pairing ambiguous")
     costs = [
-        [math.dist(xy_a[i], xy_b[j]) + abs(h.diameter - k.diameter_mm) for j, k in enumerate(b)]
+        [math.dist(xy_a[i], xy_b[j]) + abs(h.bore_diameter_mm - k.diameter_mm) for j, k in enumerate(b)]
         for i, h in enumerate(a)
     ]
     rows, columns = linear_sum_assignment(costs)
@@ -77,7 +84,7 @@ def reconcile_holes(a: list[WorkerAHole], b: list[RawHoleObservation]) -> list[O
     for i, j in zip(rows.tolist(), columns.tolist(), strict=True):
         h, k = a[i], b[j]
         if not _compatible(h, k):
-            raise HoleMatchingError("Worker A and B disagree on a paired hole's XY, diameter, kind, depth or opening")
+            raise HoleMatchingError("Worker A and B disagree on hole geometry, stages, angle or opening")
         pairs.append(ObservedHole(i, j, h, k))
     # An alternating cycle means another one-to-one pairing is compatible.
     alternatives = {p.a_index: [q.a_index for q in pairs if q is not p and _compatible(p.a, q.b)] for p in pairs}

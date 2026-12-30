@@ -58,7 +58,19 @@ for hole in params.get("holes", []):
     if opening == "-Z":
         height = depth + 1
     axis = gp_Ax2(gp_Pnt(hx, hy, z), gp_Dir(*direction))
-    if variant == "cone":
+    if variant == "countersink" and opening:
+        # This frustum starts at the pilot rim and extends to the selected cap.
+        axis = gp_Ax2(gp_Pnt(hx, hy, depth if opening == "-Z" else t - depth),
+                      gp_Dir(0, 0, -1 if opening == "-Z" else 1))
+        pilot = params.get("pilot", 8) / 2
+        if params.get("split") == 2:
+            half = BRepPrimAPI_MakeCone(axis, pilot, diameter / 2, depth, math.pi).Shape()
+            opposite = gp_Ax2(axis.Location(), axis.Direction(), axis.XDirection().Reversed())
+            other = BRepPrimAPI_MakeCone(opposite, pilot, diameter / 2, depth, math.pi).Shape()
+            tool = BRepAlgoAPI_Fuse(half, other).Shape()
+        else:
+            tool = BRepPrimAPI_MakeCone(axis, pilot, diameter / 2, depth).Shape()
+    elif variant == "cone":
         tool = BRepPrimAPI_MakeCone(axis, diameter / 2, diameter / 3, height).Shape()
     elif params.get("split", 1) > 1:
         n = params["split"]

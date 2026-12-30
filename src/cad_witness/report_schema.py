@@ -37,7 +37,14 @@ from .constants import (
     Verdict,
     is_measured_z_axis,
 )
-from .observations import RawHoleObservation, WorkerAHole, WorkerAObservation, WorkerBObservation
+from .observations import (
+    RECESSED_KINDS,
+    RawHoleObservation,
+    WorkerAHole,
+    WorkerAObservation,
+    WorkerBObservation,
+    recess_agrees,
+)
 from .privacy import redact_local_text
 from .spec_schema import SpecificationV01
 
@@ -181,7 +188,7 @@ class DimensionsCheck(BaseModel):
 
 
 class HolePositionEvidence(BaseModel):
-    """Per-hole position and blind-depth evidence with actionable repair direction."""
+    """Per-hole position, opening, depth and angle evidence with actionable repair direction."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -189,7 +196,7 @@ class HolePositionEvidence(BaseModel):
     status: CheckStatus
     worker_a_hole_index: StrictInt | None = Field(default=None, ge=0)
     worker_b_hole_index: StrictInt | None = Field(default=None, ge=0)
-    kind: Literal["through", "blind"]
+    kind: Literal["through", "blind", "counterbore", "countersink"]
     expected_axis: tuple[ReportFloat, ReportFloat, ReportFloat] | None = None
     actual_axis: tuple[ReportFloat, ReportFloat, ReportFloat] | None = None
     expected_opening: Literal["+Z", "-Z"] | None = None
@@ -204,6 +211,10 @@ class HolePositionEvidence(BaseModel):
     actual_depth_mm: ReportFloat | None = None
     delta_depth_mm: ReportFloat | None = None
     depth_tolerance_mm: ReportFloat | None = None
+    expected_angle_deg: ReportFloat | None = None
+    actual_angle_deg: ReportFloat | None = None
+    delta_angle_deg: ReportFloat | None = None
+    angle_tolerance_deg: ReportFloat | None = None
     issue_kind: str | None = None
     evidence_source: str | None = None
     repair_hint: str | None = None
@@ -251,6 +262,10 @@ class HoleDiameterEvidence(BaseModel):
     actual_mm: ReportFloat | None = None
     delta_mm: ReportFloat | None = None
     tolerance_mm: ReportFloat
+    expected_outer_diameter_mm: ReportFloat | None = None
+    actual_outer_diameter_mm: ReportFloat | None = None
+    delta_outer_diameter_mm: ReportFloat | None = None
+    outer_diameter_tolerance_mm: ReportFloat | None = None
     angular_coverage_deg: ReportFloat | None = None
     merged_face_count: StrictInt | None = None
     evidence_source: str | None = None
@@ -523,7 +538,7 @@ def _reliable_hole_count(inputs: InputProvenance, diagnostics: Mapping[str, Work
     if (
         a is not None and b is not None and a.valid and b.inspection.topology_valid
         and b.supplement.all_shells_closed and b.inspection.volume_mm3 > 0
-        and not b.inspection.has_unsupported_surfaces and not b.has_unresolved_fillet_arcs
+        and not b.has_unsupported_surfaces and not b.has_unresolved_fillet_arcs
         and a.solids == b.inspection.solid_count == 1 and b.supplement.non_z_cylindrical_face_count == 0
         and a.counts[0] == b.counts[0]
     ):
@@ -547,6 +562,7 @@ def can_certify_zero_hole_deficit(
     """Apply the same zero-hole failure rule to generation and spec-bound validation."""
     return (
         spec.topology.solid_count == 1 and bool(spec.holes)
+        and not any(h.kind in RECESSED_KINDS for h in spec.holes)
         and _has_reliable_zero_hole_observations(inputs, diagnostics)
     )
 
@@ -601,6 +617,7 @@ def _validate_local_pass_evidence(
     if position_pass or diameter_pass:
         _require(a is not None and b is not None, "Passing hole checks require a raw observation from both workers")
         assert a is not None and b is not None
+        _require(not b.has_unsupported_surfaces, "Passing hole checks require every cone to match a countersink")
         _require(b.supplement.non_z_cylindrical_face_count == 0,
                  "Passing hole checks cannot hide non-Z cylindrical faces")
         if position_pass:
@@ -664,7 +681,9 @@ def derive_spec_expectations(spec: SpecificationV01) -> tuple[
         position, diameter, depth = spec.effective_hole_tolerances(hole)
         holes[hole.id] = dict(
             kind=hole.kind, xy=(hole.x_mm, hole.y_mm), axis=hole.axis_vector, diameter=hole.diameter_mm,
-            depth=hole.depth_mm, opening=hole.opening, position_tolerance=position,
+            depth=hole.measured_depth_mm, opening=hole.opening, position_tolerance=position,
+            outer_diameter=hole.outer_diameter_mm, outer_tolerance=diameter if hole.kind in RECESSED_KINDS else None,
+            angle=hole.countersink_angle_deg, angle_tolerance=spec.effective_angle_tolerance(hole),
             diameter_tolerance=diameter, depth_tolerance=depth,
         )
     topology = {name: getattr(spec.topology, name) for name in ("solid_count", *OPTIONAL_TOPOLOGY_ITEMS)}
@@ -734,13 +753,17 @@ def _validate_bound_spec(report: VerificationReport, binding: SpecBinding) -> No
         _require(
             pos.kind == hole["kind"] and pos.expected_axis == hole["axis"] and pos.expected_xy_mm == hole["xy"]
             and pos.position_tolerance_mm == hole["position_tolerance"] and pos.expected_depth_mm == hole["depth"]
+            and pos.expected_angle_deg == hole["angle"] and pos.angle_tolerance_deg == hole["angle_tolerance"]
             and pos.depth_tolerance_mm == hole["depth_tolerance"] and pos.expected_opening == hole["opening"],
             f"{pos.hole_id} nominal position, axis, opening, depth or tolerance contradicts specification",
         )
-        if pos.status == CheckStatus.PASS and hole["kind"] == "blind":
+        if pos.status == CheckStatus.PASS and hole["kind"] != "through":
             _require(pos.actual_opening == hole["opening"], f"{pos.hole_id} actual opening contradicts specification")
     for dia in checks.hole_diameters.holes:
         hole = nominal_holes[dia.hole_id]
+        _require(dia.expected_outer_diameter_mm == hole["outer_diameter"]
+                 and dia.outer_diameter_tolerance_mm == hole["outer_tolerance"],
+                 f"{dia.hole_id} outer diameter or tolerance contradicts specification")
         _require(dia.expected_mm == hole["diameter"] and dia.tolerance_mm == hole["diameter_tolerance"],
                  f"{dia.hole_id} nominal diameter or tolerance contradicts specification")
 
@@ -768,6 +791,7 @@ def _validate_bound_spec(report: VerificationReport, binding: SpecBinding) -> No
 def _require_unmeasured_child(child: MeasurementItem | HolePositionEvidence | HoleDiameterEvidence) -> None:
     observed_fields = ("actual", "delta", "actual_axis", "actual_opening", "actual_xy_mm", "actual_depth_mm",
                        "delta_x_mm", "delta_y_mm", "radial_delta_mm", "delta_depth_mm", "actual_mm", "delta_mm",
+                       "actual_angle_deg", "delta_angle_deg", "actual_outer_diameter_mm", "delta_outer_diameter_mm",
                        "angular_coverage_deg", "merged_face_count", "worker_a_hole_index", "worker_b_hole_index")
     _require(all(getattr(child, field, None) is None for field in observed_fields),
              "An unmeasured check item cannot carry actual measurements")
@@ -959,20 +983,48 @@ def _position_passes(hole: HolePositionEvidence, a: WorkerAHole, b: RawHoleObser
     a_radial = _decimal_radial_squared(_decimal_scalar_delta(a.x, hole.expected_xy_mm[0]),
                                        _decimal_scalar_delta(a.y, hole.expected_xy_mm[1]))
     _require((a_radial <= edge) == (radial <= edge), "Referenced hole XY straddles the tolerance boundary")
-    if b.kind == "blind":
-        _require(a.opening == b.opening and hole.actual_opening == b.opening and hole.actual_depth_mm == b.depth_mm,
-                 "Reported blind depth or opening contradicts the referenced Worker B raw hole")
-    else:
-        _require(hole.actual_opening is None and hole.actual_depth_mm is None and hole.delta_depth_mm is None,
-                 "Through holes cannot contain blind-only observations")
+    depth = b.depth_mm if b.kind == "blind" else b.recess_depth_mm if b.kind == "counterbore" else None
+    _require(hole.actual_depth_mm == depth and (depth is not None or hole.delta_depth_mm is None),
+             "Reported depth contradicts the referenced Worker B raw hole")
+    _require(hole.actual_opening == b.opening and (b.kind == "through" or a.opening == b.opening),
+             "Reported opening contradicts the referenced raw hole")
+    if b.kind != "countersink":
+        _require(hole.actual_angle_deg is None and hole.delta_angle_deg is None, "Unexpected cone angle")
     if hole.kind != b.kind:
+        _require(hole.kind not in RECESSED_KINDS and b.kind not in RECESSED_KINDS,
+                 "Mismatched recess structure cannot be measured")
         _require(hole.delta_depth_mm is None, "A hole of the wrong kind cannot carry a comparable depth delta")
         return False
-    if b.kind != "blind":
+    if b.kind == "through":
         return radial <= edge
-    _raw_delta(hole.delta_depth_mm, b.depth_mm, hole.expected_depth_mm)
-    depth_ok = _dual_scalar(a.depth, b.depth_mm, hole.expected_depth_mm, hole.depth_tolerance_mm)
-    return radial <= edge and depth_ok and hole.expected_opening == b.opening
+    if b.kind == "countersink":
+        _require(hole.actual_angle_deg == 2 * b.semi_angle_deg, "Reported angle contradicts the cone half-angle")
+        _raw_delta(hole.delta_angle_deg, hole.actual_angle_deg, hole.expected_angle_deg)
+        # Compare half-angles with half the included-angle tolerance and guard.
+        half_limit = _limit(hole.angle_tolerance_deg) / 2
+        shape_ok = abs(_number(b.semi_angle_deg) - _number(hole.expected_angle_deg) / 2) <= half_limit
+        _require(_within(a.angle_deg, hole.expected_angle_deg, hole.angle_tolerance_deg) == shape_ok,
+                 "Cone measurements straddle the angular tolerance boundary")
+    else:
+        _raw_delta(hole.delta_depth_mm, depth, hole.expected_depth_mm)
+        depth_a = a.stages[0].depth if b.kind == "counterbore" else a.depth
+        shape_ok = _dual_scalar(depth_a, depth, hole.expected_depth_mm, hole.depth_tolerance_mm)
+    return radial <= edge and shape_ok and hole.expected_opening == b.opening
+
+
+def _diameter_passes(hole: HoleDiameterEvidence, a: WorkerAHole, b: RawHoleObservation) -> bool:
+    _require(hole.actual_mm == b.diameter_mm, "Reported diameter contradicts the referenced Worker B raw hole")
+    _raw_delta(hole.delta_mm, b.diameter_mm, hole.expected_mm)
+    pilot_ok = _dual_scalar(a.bore_diameter_mm, b.diameter_mm, hole.expected_mm, hole.tolerance_mm)
+    _require(hole.actual_outer_diameter_mm == b.outer_diameter_mm, "Reported recess diameter contradicts Worker B")
+    if b.kind not in RECESSED_KINDS:
+        _require(hole.expected_outer_diameter_mm is None and hole.delta_outer_diameter_mm is None,
+                 "Unexpected recess diameter")
+        return pilot_ok
+    _raw_delta(hole.delta_outer_diameter_mm, b.outer_diameter_mm, hole.expected_outer_diameter_mm)
+    outer_ok = _dual_scalar(a.diameter, b.outer_diameter_mm, hole.expected_outer_diameter_mm,
+                            hole.outer_diameter_tolerance_mm)
+    return pilot_ok and outer_ok
 
 
 def _validate_hole_items(checks: FiveChecks, a: WorkerAObservation | None, b: WorkerBObservation | None) -> None:
@@ -1015,13 +1067,12 @@ def _validate_hole_items(checks: FiveChecks, a: WorkerAObservation | None, b: Wo
             raw_a, raw_b = a.holes[ai], b.supplement.raw_holes[bi]
             _require(raw_b.is_full_360 and raw_b.continuous_axial_wall,
                      "A measured hole finding requires a complete Worker B raw bore wall")
+            if raw_a.type in RECESSED_KINDS or raw_b.kind in RECESSED_KINDS:
+                _require(recess_agrees(raw_a, raw_b), "Recess findings require matching two-stage observations")
             if isinstance(hole, HolePositionEvidence):
                 passes = _position_passes(hole, raw_a, raw_b)
             else:
-                _require(hole.actual_mm == raw_b.diameter_mm,
-                         "Reported diameter contradicts the referenced Worker B raw hole")
-                _raw_delta(hole.delta_mm, raw_b.diameter_mm, hole.expected_mm)
-                passes = _dual_scalar(raw_a.diameter, raw_b.diameter_mm, hole.expected_mm, hole.tolerance_mm)
+                passes = _diameter_passes(hole, raw_a, raw_b)
             _claim_status(hole.status, passes, hole.hole_id)
     linked_missing = {item.hole_id for item in dia.holes if item.status == CheckStatus.FAIL and item.actual_mm is None}
     _require(missing_ids == linked_missing, "Missing position and diameter findings must be linked")
@@ -1370,7 +1421,8 @@ def format_text_summary(report: VerificationReport) -> str:
     for h in report.checks.hole_diameters.holes:
         if h.status != CheckStatus.PASS:
             hint = f" | {h.repair_hint}" if h.repair_hint else ""
-            lines.append(f"    * hole {h.hole_id} diameter [{h.status.value}]: delta={h.delta_mm} mm{hint}")
+            outer = f", outer delta={h.delta_outer_diameter_mm} mm" if h.delta_outer_diameter_mm is not None else ""
+            lines.append(f"    * hole {h.hole_id} diameter [{h.status.value}]: delta={h.delta_mm} mm{outer}{hint}")
     if report.unverified_warnings:
         lines.append("Unverified warnings:")
         for w in report.unverified_warnings:
@@ -1454,17 +1506,28 @@ def export_report_json_schema() -> dict[str, Any]:
             expected_axis={"type": "array"}, actual_axis={"type": "array"},
             radial_delta_mm=tolerance, position_tolerance_mm=tolerance, evidence_source=source,
         ),
-        "if": fields(kind=equals("blind")),
+        "if": fields(kind={"enum": ["blind", "counterbore"]}),
         "then": fields(expected_depth_mm={"type": "number", "exclusiveMinimum": 0},
                        actual_depth_mm={"type": "number", "exclusiveMinimum": 0},
                        depth_tolerance_mm=tolerance, delta_depth_mm=number,
                        expected_opening={"enum": ["+Z", "-Z"]}, actual_opening={"enum": ["+Z", "-Z"]}),
     }
+    angle = {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180}
+    position["allOf"] = [{
+        "if": fields(kind=equals("countersink")),
+        "then": fields(expected_angle_deg=angle, actual_angle_deg=angle, delta_angle_deg=number,
+                       angle_tolerance_deg=tolerance, expected_opening={"enum": ["+Z", "-Z"]},
+                       actual_opening={"enum": ["+Z", "-Z"]}),
+    }]
     diameter_positive = {"type": "number", "exclusiveMinimum": 0}
     diameter = fields(
         status=equals("pass"), expected_mm=diameter_positive, actual_mm=diameter_positive,
         delta_mm=number, tolerance_mm=tolerance, evidence_source=source,
     )
+    diameter["if"] = fields(expected_outer_diameter_mm=number)
+    diameter["then"] = fields(expected_outer_diameter_mm=diameter_positive,
+                              actual_outer_diameter_mm=diameter_positive,
+                              delta_outer_diameter_mm=number, outer_diameter_tolerance_mm=tolerance)
     pass_checks = {
         "dimensions": fields(items={"minItems": 1, "items": passed_item()}),
         "hole_positions": {
@@ -1615,6 +1678,9 @@ def export_report_json_schema() -> dict[str, Any]:
          "then": fields(is_full_360=equals(True), matches_external_caps=equals(True), has_inner_cutout=equals(False))},
     ]
     defs["RawHoleObservation"]["allOf"] = [
+        {"if": fields(kind={"enum": list(RECESSED_KINDS)}),
+         "then": fields(recess_face_count={"type": "integer", "minimum": 1}),
+         "else": {"properties": {"recess_face_count": equals(0)}}},
         {"if": fields(is_full_360=equals(True)),
          "then": fields(angular_coverage_deg={"minimum": 360.0 - FULL_CYLINDER_MAX_GAP_DEG})},
         {"if": fields(continuous_axial_wall=equals(True)), "then": fields(is_full_360=equals(True))},
