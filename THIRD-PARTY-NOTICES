@@ -1,0 +1,104 @@
+THIRD-PARTY SOFTWARE AND DATA NOTICES
+====================================
+
+The CAD Witness software is licensed under the Apache License, Version 2.0
+(see LICENSE). The CAD Witness source uses the libraries listed below as
+separate dependencies. The version numbers describe the recorded dependency
+set. The packages' own license files, notices, and corresponding-source
+information describe their distributed artifacts, including bundled components.
+Consult those upstream files before redistributing any dependency artifact.
+
+1. cadparts-witness (0.3.0)
+
+   Repository: https://github.com/xqj0423/cad_parts
+   Reference commit: 21052fce3be236c98e168fcf1a2acbf20cd5d3e7
+   License: MIT License
+   Copyright (c) 2026 xqj0423
+
+   Worker A invokes this package for strict STEP Part 21 loading, root-transfer
+   checking, and Z-axis hole and cap extraction.
+
+2. brep-witness-bench (0.3.0)
+
+   Repository: https://github.com/xqj0423/brep-witness-bench
+   Reference commit: 0a87a28532c103320a0817d9b6c7306563979ad6
+   Code license: Apache License, Version 2.0
+   Benchmark data license: Creative Commons Attribution 4.0 International
+   License text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+   The upstream data license covers its benchmark datasets, STEP specimens,
+   schemas, documentation, and reference records as described in LICENSE-DATA.
+   Worker B invokes the package for OCCT B-Rep inspection, including
+   parse_step_metadata and inspect_step_file.
+
+3. cadquery-ocp (8.0.1.2.0) and Open CASCADE Technology (OCCT)
+
+   Binding repository: https://github.com/CadQuery/OCP
+   OCCT repository: https://github.com/Open-Cascade-SAS/OCCT
+   License: Apache-2.0 for the bindings and LGPL-2.1-only WITH
+   OCCT-exception-1.0 for OCCT.
+
+   This package is a dependency of brep-witness-bench, used by Worker B for
+   read-only checks including free shells, orphan faces, and Z cap planes.
+   The recorded cadquery-ocp distribution also depends on cadquery-ocp-proxy
+   (8.0.1.2.0), whose metadata identifies Apache-2.0. The cadquery-ocp
+   distribution provides its own LICENSE, NOTICE, third-party notices, and
+   corresponding-source information.
+
+4. build123d (0.15.0) and nanocct (8.0.2.2)
+
+   build123d repository: https://github.com/build123d/build123d
+   nanocct repository: https://github.com/build123d/nanocct
+
+   build123d uses Apache-2.0 and is a dependency of cadparts-witness.
+   Its dependency nanocct provides Apache-2.0 bindings and bundles OCCT shared
+   libraries under LGPL-2.1-only WITH OCCT-exception-1.0. The nanocct package
+   includes its own NOTICE and license texts for other bundled components,
+   and its NOTICE describes the licensing of header-derived type stubs.
+   These packages run inside Worker A.
+
+5. Other runtime libraries in the recorded environment
+
+   - Pydantic (2.14.4), MIT License.
+   - jsonschema (4.26.0), MIT License.
+   - PyYAML (6.0.5), MIT License.
+   - SciPy (1.18.1), BSD-3-Clause for the project. Its binary distribution
+     includes separate notices for bundled components.
+   - NumPy (2.6.0), BSD-3-Clause for the project. The installed distribution
+     metadata also lists 0BSD, MIT, and CC0-1.0 for included material.
+     CAD Witness imports NumPy directly. In the recorded package configuration,
+     NumPy is supplied through dependencies and pinned in requirements.lock.txt.
+
+6. Calibration credits
+
+   The dual-source calibration used 35 STEP specimens from BRep Witness
+   Benchmark by xqj0423 (https://github.com/xqj0423/brep-witness-bench,
+   commit 0a87a28532c103320a0817d9b6c7306563979ad6), under CC BY 4.0
+   (https://creativecommons.org/licenses/by/4.0/legalcode), and five MIT-licensed
+   STEP specimens from cad_parts by xqj0423
+   (https://github.com/xqj0423/cad_parts, commit
+   21052fce3be236c98e168fcf1a2acbf20cd5d3e7). The project team's calibration
+   account describes read-only use of the originals without modification or
+   redistribution as part of this work. See docs/dual-source-calibration.md.
+
+7. Public fixture provenance
+
+   According to the CAD Witness fixture authors, the 224 public benchmark
+   pairs were constructed parametrically for this project. The project
+   generators wrote the specifications. The authors report using no upstream
+   STEP files or specs for those pairs. The public manifest records 208 OCP
+   AP214, eight OCP AP242, and eight build123d AP214 cases. These labels
+   describe the generation chains. Some fixtures deliberately exercise
+   malformed input or invalid geometry.
+
+   The fixture authors also report generating the two quickstart example STEP
+   files with OCP from the specifications in docs/schema-reference.md.
+   The calibration credits above concern the upstream specimens used for
+   the separate calibration.
+
+   The two project-created quickstart examples, including their STEP and specification files, are licensed under Apache-2.0 (see LICENSE).
+
+8. Package name
+
+   cad-witness is the distribution name declared by this source tree.
+   Registration and ownership on a package index require separate confirmation.

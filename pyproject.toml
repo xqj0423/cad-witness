@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cad-witness"
+version = "0.1.0"
+description = "Independent STEP geometric verification engine for AI CAD workflows."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES"]
+requires-python = ">=3.12"
+dependencies = [
+    "cadparts-witness==0.3.0",
+    "brep-witness-bench==0.3.0",
+    "pydantic>=2.6.0,<3.0",
+    "jsonschema>=4.20.0,<5.0",
+    "PyYAML>=6.0,<7.0",
+    "numpy>=2.0,<3.0",
+    "scipy>=1.11.0,<2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+cad-witness = "cad_witness.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+cache_dir = ".tmp/pytest-cache"
+
+[tool.ruff]
+cache-dir = ".tmp/ruff-cache"
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

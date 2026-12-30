@@ -1,0 +1,10 @@
+[
+  {
+    "step": "flange_100x15_6h/flange_100x15_6h.step",
+    "spec": "flange_100x15_6h/flange_100x15_6h.spec.json"
+  },
+  {
+    "step": "plate_80x60x12_mixed/plate_80x60x12_mixed.step",
+    "spec": "plate_80x60x12_mixed/plate_80x60x12_mixed.spec.json"
+  }
+]

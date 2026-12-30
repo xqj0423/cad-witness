@@ -1,0 +1,103 @@
+{
+  "schema_version": "0.1",
+  "part_id": "FLANGE-100x15-6H",
+  "description": "Circular flange OD 100mm, thickness 15mm, 6 equally spaced mounting holes",
+  "units": "mm",
+  "coordinate_system": {
+    "handedness": "right_handed",
+    "datum_name": "flange_center_bottom_z",
+    "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "x_axis": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "y_axis": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "z_axis": [
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  "part_type": "circular_flange",
+  "dimensions": {
+    "outer_diameter_mm": 100.0,
+    "thickness_mm": 15.0,
+    "center_xy_mm": [
+      0.0,
+      0.0
+    ],
+    "z_min_mm": 0.0,
+    "tolerances": {
+      "outer_diameter_mm": 0.05,
+      "thickness_mm": 0.05,
+      "center_xy_mm": 0.05
+    }
+  },
+  "hole_tolerances": {
+    "position_mm": 0.05,
+    "diameter_mm": 0.05
+  },
+  "holes": [
+    {
+      "id": "H1",
+      "x_mm": 37.5,
+      "y_mm": 0.0,
+      "axis": "+Z",
+      "diameter_mm": 9.0,
+      "kind": "through"
+    },
+    {
+      "id": "H2",
+      "x_mm": 18.75,
+      "y_mm": 32.475953,
+      "axis": "+Z",
+      "diameter_mm": 9.0,
+      "kind": "through"
+    },
+    {
+      "id": "H3",
+      "x_mm": -18.75,
+      "y_mm": 32.475953,
+      "axis": "+Z",
+      "diameter_mm": 9.0,
+      "kind": "through"
+    },
+    {
+      "id": "H4",
+      "x_mm": -37.5,
+      "y_mm": 0.0,
+      "axis": "+Z",
+      "diameter_mm": 9.0,
+      "kind": "through"
+    },
+    {
+      "id": "H5",
+      "x_mm": -18.75,
+      "y_mm": -32.475953,
+      "axis": "+Z",
+      "diameter_mm": 9.0,
+      "kind": "through"
+    },
+    {
+      "id": "H6",
+      "x_mm": 18.75,
+      "y_mm": -32.475953,
+      "axis": "+Z",
+      "diameter_mm": 9.0,
+      "kind": "through"
+    }
+  ],
+  "topology": {
+    "solid_count": 1,
+    "require_closed_shell": true
+  }
+}

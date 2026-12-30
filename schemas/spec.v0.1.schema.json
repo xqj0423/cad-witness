@@ -1,0 +1,1085 @@
+{
+  "$defs": {
+    "ComparisonPolicySpec": {
+      "additionalProperties": false,
+      "description": "Locked comparison policy (forbids sneaking tolerance loosening through spec).",
+      "properties": {
+        "boundary_rule": {
+          "const": "closed_interval",
+          "default": "closed_interval",
+          "description": "Closed-interval rule: |delta| <= tolerance + float_guard_mm.",
+          "title": "Boundary Rule",
+          "type": "string"
+        },
+        "float_guard_mm": {
+          "const": 1e-09,
+          "default": 1e-09,
+          "description": "IEEE 754 rounding guard (exactly 1e-9 mm).",
+          "maximum": 1.7976931348623157e+308,
+          "minimum": -1.7976931348623157e+308,
+          "title": "Float Guard Mm",
+          "type": "number"
+        }
+      },
+      "title": "ComparisonPolicySpec",
+      "type": "object"
+    },
+    "CoordinateSystemSpec": {
+      "additionalProperties": false,
+      "description": "Explicit right-handed Cartesian coordinate system and datum definition.\n\nv0.1 forbids guessing, auto-centering, auto-rotating, or mirroring models to pass.",
+      "properties": {
+        "datum_name": {
+          "description": "Explicit human-readable datum reference name (e.g. plate_min_corner_bottom_z).",
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Datum Name",
+          "type": "string"
+        },
+        "handedness": {
+          "const": "right_handed",
+          "description": "Coordinate system handedness. Must be 'right_handed' in v0.1.",
+          "title": "Handedness",
+          "type": "string"
+        },
+        "origin_mm": {
+          "description": "Datum origin coordinates [x, y, z] in mm.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            }
+          ],
+          "title": "Origin Mm",
+          "type": "array"
+        },
+        "x_axis": {
+          "const": [
+            1,
+            0,
+            0
+          ],
+          "description": "Unit +X axis direction; must be canonical [1, 0, 0] in v0.1.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            }
+          ],
+          "title": "X Axis",
+          "type": "array"
+        },
+        "y_axis": {
+          "const": [
+            0,
+            1,
+            0
+          ],
+          "description": "Unit +Y axis direction; must be canonical [0, 1, 0] in v0.1.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            }
+          ],
+          "title": "Y Axis",
+          "type": "array"
+        },
+        "z_axis": {
+          "const": [
+            0,
+            0,
+            1
+          ],
+          "description": "Unit +Z axis direction; must be canonical [0, 0, 1] in v0.1.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            }
+          ],
+          "title": "Z Axis",
+          "type": "array"
+        }
+      },
+      "required": [
+        "handedness",
+        "datum_name",
+        "origin_mm",
+        "x_axis",
+        "y_axis",
+        "z_axis"
+      ],
+      "title": "CoordinateSystemSpec",
+      "type": "object"
+    },
+    "DimensionTolerancesSpec": {
+      "additionalProperties": false,
+      "description": "Explicit dimensional tolerances in mm (all non-negative).",
+      "properties": {
+        "center_xy_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Radial tolerance on flange outer cylinder center XY (required for circular_flange).",
+          "title": "Center Xy Mm"
+        },
+        "envelope_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Symmetric ± tolerance on rectangular plate bbox/length/width (required for rectangular_plate).",
+          "title": "Envelope Mm"
+        },
+        "outer_diameter_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Symmetric ± tolerance on flange outer diameter (required for circular_flange).",
+          "title": "Outer Diameter Mm"
+        },
+        "thickness_mm": {
+          "description": "Symmetric ± tolerance on plate/flange thickness.",
+          "maximum": 1.7976931348623157e+308,
+          "minimum": 0,
+          "title": "Thickness Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "thickness_mm"
+      ],
+      "title": "DimensionTolerancesSpec",
+      "type": "object"
+    },
+    "DimensionsSpec": {
+      "additionalProperties": false,
+      "description": "Outer geometry and thickness expectations (rectangular_plate or circular_flange).",
+      "properties": {
+        "bbox_min_mm": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": -1.7976931348623157e+308,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": -1.7976931348623157e+308,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": -1.7976931348623157e+308,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explicit minimum bounding-box corner [x_min, y_min, z_min] in mm (required for rectangular_plate).",
+          "title": "Bbox Min Mm"
+        },
+        "center_xy_mm": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": -1.7976931348623157e+308,
+                  "type": "number"
+                },
+                {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": -1.7976931348623157e+308,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explicit flange cylinder center [cx, cy] in mm (required for circular_flange).",
+          "title": "Center Xy Mm"
+        },
+        "length_x_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nominal X length in mm (required for rectangular_plate).",
+          "title": "Length X Mm"
+        },
+        "outer_diameter_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nominal cylindrical outer diameter in mm (required for circular_flange).",
+          "title": "Outer Diameter Mm"
+        },
+        "thickness_mm": {
+          "description": "Nominal part thickness along Z in mm (> 0).",
+          "exclusiveMinimum": 0,
+          "maximum": 1.7976931348623157e+308,
+          "minimum": -1.7976931348623157e+308,
+          "title": "Thickness Mm",
+          "type": "number"
+        },
+        "tolerances": {
+          "$ref": "#/$defs/DimensionTolerancesSpec",
+          "description": "Explicit dimensional tolerances in mm."
+        },
+        "width_y_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nominal Y width in mm (required for rectangular_plate).",
+          "title": "Width Y Mm"
+        },
+        "z_min_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explicit bottom cap plane Z coordinate in mm (required for circular_flange).",
+          "title": "Z Min Mm"
+        }
+      },
+      "required": [
+        "thickness_mm",
+        "tolerances"
+      ],
+      "title": "DimensionsSpec",
+      "type": "object"
+    },
+    "HoleSpec": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "required": [
+                "depth_mm"
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "blind"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "depth_mm": {
+                "exclusiveMinimum": 0,
+                "maximum": 1.7976931348623157e+308,
+                "minimum": -1.7976931348623157e+308,
+                "type": "number"
+              },
+              "opening": {
+                "enum": [
+                  "+Z",
+                  "-Z"
+                ]
+              }
+            },
+            "required": [
+              "depth_mm",
+              "opening"
+            ]
+          }
+        }
+      ],
+      "description": "Single expected cylindrical hole entry.\n\nv0.1 supports ±Z vertical through holes and flat-bottom blind holes.",
+      "properties": {
+        "axis": {
+          "description": "Declared bore axis: +Z or -Z.",
+          "enum": [
+            "+Z",
+            "-Z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "depth_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Expected blind hole depth in mm (required for kind='blind', forbidden for kind='through').",
+          "title": "Depth Mm"
+        },
+        "depth_tolerance_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional per-hole blind depth tolerance override in mm (>= 0).",
+          "title": "Depth Tolerance Mm"
+        },
+        "diameter_mm": {
+          "description": "Expected hole diameter in mm (> 0).",
+          "exclusiveMinimum": 0,
+          "maximum": 1.7976931348623157e+308,
+          "minimum": -1.7976931348623157e+308,
+          "title": "Diameter Mm",
+          "type": "number"
+        },
+        "diameter_tolerance_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional per-hole diameter tolerance override in mm (>= 0).",
+          "title": "Diameter Tolerance Mm"
+        },
+        "id": {
+          "description": "Unique hole identifier (e.g. 'H1').",
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Hole type: 'through' or flat-bottom 'blind'.",
+          "enum": [
+            "through",
+            "blind"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "opening": {
+          "anyOf": [
+            {
+              "enum": [
+                "+Z",
+                "-Z"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cap side where a blind hole opens ('+Z' or '-Z'; required for kind='blind').",
+          "title": "Opening"
+        },
+        "position_tolerance_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional per-hole radial position tolerance override in mm (>= 0).",
+          "title": "Position Tolerance Mm"
+        },
+        "x_mm": {
+          "description": "Expected hole axis X coordinate in mm.",
+          "maximum": 1.7976931348623157e+308,
+          "minimum": -1.7976931348623157e+308,
+          "title": "X Mm",
+          "type": "number"
+        },
+        "y_mm": {
+          "description": "Expected hole axis Y coordinate in mm.",
+          "maximum": 1.7976931348623157e+308,
+          "minimum": -1.7976931348623157e+308,
+          "title": "Y Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "x_mm",
+        "y_mm",
+        "axis",
+        "diameter_mm",
+        "kind"
+      ],
+      "title": "HoleSpec",
+      "type": "object"
+    },
+    "HoleTolerancesSpec": {
+      "additionalProperties": false,
+      "description": "Default explicit hole tolerances in mm applied when per-hole overrides are omitted.",
+      "properties": {
+        "depth_mm": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Symmetric ± blind hole depth tolerance in mm (>= 0; required when blind holes exist without per-hole depth_tolerance_mm).",
+          "title": "Depth Mm"
+        },
+        "diameter_mm": {
+          "description": "Symmetric ± hole diameter tolerance in mm (>= 0).",
+          "maximum": 1.7976931348623157e+308,
+          "minimum": 0,
+          "title": "Diameter Mm",
+          "type": "number"
+        },
+        "position_mm": {
+          "description": "Radial XY axis position tolerance in mm (>= 0).",
+          "maximum": 1.7976931348623157e+308,
+          "minimum": 0,
+          "title": "Position Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "position_mm",
+        "diameter_mm"
+      ],
+      "title": "HoleTolerancesSpec",
+      "type": "object"
+    },
+    "TopologySpec": {
+      "additionalProperties": false,
+      "description": "Topology expectations.\n\nIn v0.1, omitting `solid_count` defaults explicitly to 1 (documented in schema & report).\n`face_count` and `edge_count` are optional: when declared, they are strictly checked\n(pass/fail); when omitted, they are marked `not_verified` while actual counts are always\nreported as evidence.",
+      "properties": {
+        "edge_count": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional exact expected unique topological edge count. Omit to mark not_verified.",
+          "title": "Edge Count"
+        },
+        "face_count": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional exact expected face count. Omit to mark not_verified (do not set on split-face equivalence tests).",
+          "title": "Face Count"
+        },
+        "require_closed_shell": {
+          "const": true,
+          "default": true,
+          "description": "Require all shells to be closed with zero orphan/free faces or open shells.",
+          "title": "Require Closed Shell",
+          "type": "boolean"
+        },
+        "solid_count": {
+          "default": 1,
+          "description": "Expected number of B-Rep solids (v0.1 default is 1 when omitted).",
+          "minimum": 1,
+          "title": "Solid Count",
+          "type": "integer"
+        }
+      },
+      "title": "TopologySpec",
+      "type": "object"
+    },
+    "ValiditySpec": {
+      "additionalProperties": false,
+      "description": "Solid validity requirements (OCCT validity, positive volume, closed shells).",
+      "properties": {
+        "require_closed_shell": {
+          "const": true,
+          "default": true,
+          "title": "Require Closed Shell",
+          "type": "boolean"
+        },
+        "require_occt_valid": {
+          "const": true,
+          "default": true,
+          "title": "Require Occt Valid",
+          "type": "boolean"
+        },
+        "require_positive_volume": {
+          "const": true,
+          "default": true,
+          "title": "Require Positive Volume",
+          "type": "boolean"
+        }
+      },
+      "title": "ValiditySpec",
+      "type": "object"
+    }
+  },
+  "$id": "https://cad-witness.local/schemas/spec.v0.1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "part_type": {
+            "const": "rectangular_plate"
+          }
+        },
+        "required": [
+          "part_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dimensions": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "outer_diameter_mm"
+                  ]
+                },
+                {
+                  "required": [
+                    "center_xy_mm"
+                  ]
+                },
+                {
+                  "required": [
+                    "z_min_mm"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "bbox_min_mm": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "length_x_mm": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "tolerances": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "outer_diameter_mm"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "center_xy_mm"
+                      ]
+                    }
+                  ]
+                },
+                "properties": {
+                  "envelope_mm": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "required": [
+                  "envelope_mm"
+                ]
+              },
+              "width_y_mm": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "length_x_mm",
+              "width_y_mm",
+              "bbox_min_mm"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "part_type": {
+            "const": "circular_flange"
+          }
+        },
+        "required": [
+          "part_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dimensions": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "length_x_mm"
+                  ]
+                },
+                {
+                  "required": [
+                    "width_y_mm"
+                  ]
+                },
+                {
+                  "required": [
+                    "bbox_min_mm"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "center_xy_mm": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "outer_diameter_mm": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "tolerances": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "envelope_mm"
+                      ]
+                    }
+                  ]
+                },
+                "properties": {
+                  "center_xy_mm": {
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "outer_diameter_mm": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "required": [
+                  "outer_diameter_mm",
+                  "center_xy_mm"
+                ]
+              },
+              "z_min_mm": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "outer_diameter_mm",
+              "center_xy_mm",
+              "z_min_mm"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "hole_tolerances": {
+              "properties": {
+                "position_mm": {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "position_mm"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hole_tolerances"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "holes": {
+            "items": {
+              "properties": {
+                "position_tolerance_mm": {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "position_tolerance_mm"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "hole_tolerances": {
+              "properties": {
+                "diameter_mm": {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "diameter_mm"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hole_tolerances"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "holes": {
+            "items": {
+              "properties": {
+                "diameter_tolerance_mm": {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "diameter_tolerance_mm"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "hole_tolerances": {
+              "properties": {
+                "depth_mm": {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "depth_mm"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hole_tolerances"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "holes": {
+            "items": {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "blind"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "depth_tolerance_mm": {
+                    "maximum": 1.7976931348623157e+308,
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "depth_tolerance_mm"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "description": "Root CAD Witness v0.1 engineering specification.",
+  "properties": {
+    "comparison_policy": {
+      "$ref": "#/$defs/ComparisonPolicySpec",
+      "description": "Explicit comparison boundary rule and float guard."
+    },
+    "coordinate_system": {
+      "$ref": "#/$defs/CoordinateSystemSpec",
+      "description": "Explicit right-handed coordinate system and datum definition."
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optional short description.",
+      "title": "Description"
+    },
+    "dimensions": {
+      "$ref": "#/$defs/DimensionsSpec",
+      "description": "Outer geometry, thickness, and explicit tolerances."
+    },
+    "hole_tolerances": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HoleTolerancesSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default hole tolerances (position_mm, diameter_mm, optional depth_mm)."
+    },
+    "holes": {
+      "description": "Complete expected hole table. Must be explicit ([] for zero holes).",
+      "items": {
+        "$ref": "#/$defs/HoleSpec"
+      },
+      "title": "Holes",
+      "type": "array"
+    },
+    "part_id": {
+      "description": "Unique part/spec identifier.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Part Id",
+      "type": "string"
+    },
+    "part_type": {
+      "description": "Supported v0.1 part geometry family.",
+      "enum": [
+        "rectangular_plate",
+        "circular_flange"
+      ],
+      "title": "Part Type",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1",
+      "description": "Specification schema version (must be '0.1').",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "topology": {
+      "$ref": "#/$defs/TopologySpec",
+      "description": "Topology expectations (solid_count defaults to 1 if omitted)."
+    },
+    "units": {
+      "const": "mm",
+      "description": "Engineering length unit. v0.1 accepts ONLY 'mm'.",
+      "title": "Units",
+      "type": "string"
+    },
+    "validity": {
+      "$ref": "#/$defs/ValiditySpec",
+      "description": "Solid validity requirements."
+    }
+  },
+  "required": [
+    "schema_version",
+    "part_id",
+    "units",
+    "coordinate_system",
+    "part_type",
+    "dimensions",
+    "holes"
+  ],
+  "title": "SpecificationV01",
+  "type": "object"
+}
