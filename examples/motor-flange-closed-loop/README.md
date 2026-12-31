@@ -45,9 +45,11 @@ This example shows how CAD Witness catches a subtle geometric error on a paramet
 | `artifacts/03_report_batch.json` | Batch verification report (`FAIL`, exit `1`, `total=2, passed=1, failed=1`) |
 | `artifacts/comparison_isometric.png` | Raw 3D side-by-side renders without overlays |
 | `artifacts/comparison_overview.png` | Top-view overlay, zoomed `H2` error, and five-check scorecard |
+| `assets/flange-closed-loop.gif` | 4-beat looping animation (1200×675, 12 fps, 9.5 s) used in the root README |
 | `scripts/modeling.py` | Parametric `build123d` flange generator |
 | `scripts/run_demo.py` | End-to-end closed-loop runner (does not require `vtk` or `matplotlib`) |
 | `scripts/render_comparison.py` | Optional static comparison image renderer |
+| `scripts/render_animation.py` | Optional GIF (and 30 s MP4 via `ffmpeg`) animation renderer |
 
 ## Demo-Only Dependencies
 
@@ -55,6 +57,7 @@ These packages are **not** required by CAD Witness core:
 
 - **Closed-loop runner (`scripts/run_demo.py`):** `build123d` (plus `cad-witness` installed in the active environment).
 - **Optional static image renderer (`scripts/render_comparison.py`):** `build123d`, `matplotlib`, `numpy`, `vtk`.
+- **Optional animation renderer (`scripts/render_animation.py`):** `build123d`, `numpy`, `Pillow`, `vtk` (plus `ffmpeg` on `PATH` only if exporting an MP4).
 
 ## Reproduce
 
@@ -105,8 +108,9 @@ Expected output:
 - Repeated `--deterministic` reports share identical SHA-256 hashes
 - Batch run: `FAIL`, exit code `1`, `total=2, passed=1, failed=1`
 
-### Optional: re-render the static comparison PNGs
+### Optional: re-render the static comparison PNGs or animation GIF
 
 ```sh
 python examples/motor-flange-closed-loop/scripts/render_comparison.py --artifacts-dir /tmp/flange-run
+python examples/motor-flange-closed-loop/scripts/render_animation.py --artifacts-dir /tmp/flange-run --gif-out /tmp/flange-closed-loop.gif
 ```

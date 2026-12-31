@@ -4,11 +4,11 @@ CAD Witness verifies a delivered STEP model against an engineering specification
 
 ## Motor Flange Closed-Loop Example
 
-![Motor mounting flange verification overview: H2 radial shift of 2.000 mm caught as FAIL against ±0.100 mm tolerance, rebuilt from the report delta, and verified as PASS](examples/motor-flange-closed-loop/artifacts/comparison_overview.png)
+![Motor mounting flange closed-loop animation: hole H2 shifted 2.000 mm radially is caught as FAIL against ±0.100 mm tolerance, rebuilt from the report delta, and re-verified as PASS](examples/motor-flange-closed-loop/assets/flange-closed-loop.gif)
 
 A Ø100 × 15 mm flange with a +2.000 mm radial shift on hole `H2` (tolerance ±0.100 mm) fails only `hole_positions: H2` (`exit 1`).
 The demo script subtracts the reported `delta_x_mm` / `delta_y_mm` to rebuild its parametric model and re-verifies as `PASS` (`exit 0`, residual deviation `4.5e-13 mm`, spec unchanged).
-See the [motor flange closed-loop example](examples/motor-flange-closed-loop/README.md) for the committed STEP files, JSON reports, scripts, and reproduction steps.
+See the [motor flange closed-loop example](examples/motor-flange-closed-loop/README.md) for the committed STEP files, JSON reports, static overview chart, scripts, and reproduction steps.
 
 ## What it checks
 
