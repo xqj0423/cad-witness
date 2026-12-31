@@ -1,4 +1,4 @@
-"""CAD Witness v0.1 — Independent STEP geometric verification engine.
+"""CAD Witness, an independent STEP geometric verification engine.
 
 Main package MUST NOT import any OCCT bindings (OCP, build123d, nanocct,
 cadparts, or brep_witness_bench.ocp_analyzer). All OCCT geometry execution
@@ -16,7 +16,7 @@ from .constants import (
     Verdict,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "__version__",

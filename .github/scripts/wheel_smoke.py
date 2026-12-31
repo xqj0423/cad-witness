@@ -18,8 +18,6 @@ from pathlib import Path
 from zipfile import ZipFile
 
 NAME = "cad-witness"
-VERSION = "0.1.0"
-DIST_INFO = f"cad_witness-{VERSION}.dist-info"
 INSTALL_PRIVACY = re.compile(
     rb"(?i)(?:\b[A-Z]:[\\/]+[A-Z0-9_.-]+[\\/]+[A-Z0-9_.-]+"
     rb"|(?<![A-Za-z0-9:])/(?:tmp|var|mnt|opt|usr|etc|root|home|Users)/[A-Za-z0-9_]"
@@ -51,7 +49,10 @@ def requirement_key(requirement: str) -> tuple[str, tuple[str, ...]]:
 
 def inspect_wheel(wheel: Path, project: Path) -> None:
     config = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert wheel.name == f"cad_witness-{VERSION}-py3-none-any.whl"
+    filename = re.fullmatch(r"cad_witness-(?P<version>[^-]+)-py3-none-any\.whl", wheel.name)
+    assert filename is not None, wheel.name
+    version = filename["version"]
+    dist_info = f"cad_witness-{version}.dist-info"
     expected_code = {
         p.relative_to(project / "src").as_posix()
         for p in (project / "src/cad_witness").rglob("*.py")
@@ -60,8 +61,8 @@ def inspect_wheel(wheel: Path, project: Path) -> None:
         "METADATA", "WHEEL", "entry_points.txt", "top_level.txt", "RECORD",
         "licenses/LICENSE", "licenses/THIRD-PARTY-NOTICES",
     }
-    expected = expected_code | {f"{DIST_INFO}/{name}" for name in metadata_names}
-    record_name = f"{DIST_INFO}/RECORD"
+    expected = expected_code | {f"{dist_info}/{name}" for name in metadata_names}
+    record_name = f"{dist_info}/RECORD"
     with ZipFile(wheel) as archive:
         assert archive.testzip() is None
         names = archive.namelist()
@@ -71,7 +72,7 @@ def inspect_wheel(wheel: Path, project: Path) -> None:
         for name in expected_code:
             assert archive.read(name) == (project / "src" / name).read_bytes(), name
         for name in ("LICENSE", "THIRD-PARTY-NOTICES"):
-            assert archive.read(f"{DIST_INFO}/licenses/{name}") == (project / name).read_bytes()
+            assert archive.read(f"{dist_info}/licenses/{name}") == (project / name).read_bytes()
 
         rows = list(csv.reader(io.StringIO(archive.read(record_name).decode("utf-8"))))
         assert len(rows) == len(names) and {row[0] for row in rows} == set(names)
@@ -83,18 +84,18 @@ def inspect_wheel(wheel: Path, project: Path) -> None:
                 actual = base64.urlsafe_b64encode(hashlib.sha256(raw).digest()).decode("ascii").rstrip("=")
                 assert digest == f"sha256={actual}" and size == str(len(raw)), name
 
-        metadata = BytesParser().parsebytes(archive.read(f"{DIST_INFO}/METADATA"))
+        metadata = BytesParser().parsebytes(archive.read(f"{dist_info}/METADATA"))
         assert metadata["Name"] == config["name"] == NAME
-        assert metadata["Version"] == config["version"] == VERSION
+        assert metadata["Version"] == version
         assert metadata["Requires-Python"] == config["requires-python"] == ">=3.12"
         assert metadata["License-Expression"] == "Apache-2.0"
         assert set(metadata.get_all("License-File")) == {"LICENSE", "THIRD-PARTY-NOTICES"}
         dependencies = [req for req in metadata.get_all("Requires-Dist") if ";" not in req]
         assert sorted(map(requirement_key, dependencies)) == sorted(map(requirement_key, config["dependencies"]))
-        tags = BytesParser().parsebytes(archive.read(f"{DIST_INFO}/WHEEL"))
+        tags = BytesParser().parsebytes(archive.read(f"{dist_info}/WHEEL"))
         assert tags["Tag"] == "py3-none-any" and tags["Root-Is-Purelib"] == "true"
         entry_points = configparser.ConfigParser()
-        entry_points.read_string(archive.read(f"{DIST_INFO}/entry_points.txt").decode("utf-8"))
+        entry_points.read_string(archive.read(f"{dist_info}/entry_points.txt").decode("utf-8"))
         assert dict(entry_points["console_scripts"]) == {NAME: "cad_witness.cli:main"}
 
     print(f"{wheel.name} SHA-256 {sha256(wheel)}")
@@ -127,13 +128,13 @@ def smoke(project: Path, out: Path) -> None:
     site_packages = Path(sysconfig.get_path("purelib")).resolve(strict=True)
     module = Path(cad_witness.__file__).resolve(strict=True)
     assert module.is_relative_to(site_packages) and not module.is_relative_to(project)
-    assert installed.version == cad_witness.__version__ == VERSION
+    assert installed.version == cad_witness.__version__
     assert installed.locate_file("cad_witness/__init__.py").resolve(strict=True) == module
     print(f"Python {sys.version.split()[0]} loaded {module} from the wheel installation.")
 
     cli = Path(sys.executable).with_name("cad-witness.exe" if sys.platform == "win32" else "cad-witness")
     version = checked(str(cli), "--version", cwd=out)
-    assert version.strip() == f"{NAME} {VERSION}"
+    assert version.strip() == f"{NAME} {installed.version}"
     print(version.strip())
     help_text = checked(str(cli), "--help", cwd=out)
     assert "verify" in help_text
@@ -168,6 +169,7 @@ def smoke(project: Path, out: Path) -> None:
     Draft202012Validator(schema).validate(report)
     validate_report_strict(VerificationReport.model_validate(report), spec_binding=load_spec_binding(spec))
     assert report["exit_code"] == 0 and report["verdict"] == "PASS"
+    assert report["tool_version"] == installed.version
     inputs = report["inputs"]
     assert inputs["part_id"] == "WHEEL-SMOKE-BOX" and inputs["step_length_unit"] == "mm"
     assert inputs["step_file"] == step.name and inputs["step_sha256"] == sha256(step)

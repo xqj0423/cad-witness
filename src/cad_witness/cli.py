@@ -1,4 +1,4 @@
-"""CAD Witness v0.1 CLI skeleton.
+"""CAD Witness command-line interface.
 
 Commands:
   cad-witness verify <step_file> --spec <spec_file> [--json] [--output <path>]
@@ -294,7 +294,7 @@ def _run_verify(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cad-witness",
-        description="Independent STEP geometric verification engine (v0.1).",
+        description="Independent STEP geometric verification engine.",
     )
     parser.add_argument("--version", action="version", version=f"cad-witness {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)

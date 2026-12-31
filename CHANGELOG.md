@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.2.0
+
+- Added verification for counterbores and countersinks along ±Z with a coaxial through pilot.
+- Fixed recognition of recessed holes in SolidWorks STEP exports whose cylindrical walls are split into 180° faces, including supported split shoulders and conical walls.
+- Fixed missing and extra recessed hole counts so corroborated count differences return `FAIL` (exit 1).
+- Fixed JSON stdout encoding on Windows and other non-UTF-8 locales. Redirected JSON uses the same UTF-8 bytes as `--output`.
+
+## 0.1.0
+
+- Initial STEP verification for rectangular plates and circular flanges, with dimensions, hole positions and diameters, topology, and solid validity checks.

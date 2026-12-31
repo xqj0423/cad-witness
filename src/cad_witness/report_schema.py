@@ -25,6 +25,7 @@ from pydantic import (
     model_validator,
 )
 
+from . import __version__
 from .constants import (
     DUAL_SOURCE_CONFLICT_THRESHOLD_MM,
     FLOAT_GUARD_MM,
@@ -385,7 +386,7 @@ class VerificationReport(BaseModel):
 
     schema_version: Literal["0.1"] = REPORT_SCHEMA_VERSION
     deterministic: StrictBool = False
-    tool_version: str = "0.1.0"
+    tool_version: str = __version__
     dependency_versions: dict[str, str] = Field(default_factory=dict)
     policy: PolicyInfo = Field(default_factory=PolicyInfo)
     inputs: InputProvenance
@@ -432,7 +433,7 @@ class BatchVerificationReport(BaseModel):
 
     schema_version: Literal["0.1"] = REPORT_SCHEMA_VERSION
     deterministic: StrictBool = False
-    tool_version: str = "0.1.0"
+    tool_version: str = __version__
     verdict: Verdict
     exit_code: StrictInt
     counts: BatchSummaryCounts
