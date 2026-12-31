@@ -2,7 +2,7 @@
 
 ## 0.3.1
 
-- Added Linux and macOS runner support for the CLI and GitHub Action, with full package checks and four Action self-tests on each supported platform.
+- Added Linux support for the CLI and GitHub Action, with full package checks and four Action self-tests on Windows and Linux.
 - Deeply nested JSON specifications now receive the same `SPEC_PARSE_ERROR` diagnostic across platforms.
 - Prepared the first PyPI release with project metadata and a release-triggered Trusted Publishing workflow.
 - The platform CI matrix collects 609 tests per runner. The 56 held-out cases were not rerun.

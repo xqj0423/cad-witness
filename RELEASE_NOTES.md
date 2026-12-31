@@ -1,6 +1,6 @@
 # CAD Witness v0.3.1 release notes
 
-In a Windows, Linux, or macOS job, check out your repository and add `uses: xqj0423/cad-witness@v0.3.1` with `spec-path` and `step-path` for one part or `manifest-path` for a batch.
+In a Windows or Linux job, check out your repository and add `uses: xqj0423/cad-witness@v0.3.1` with `spec-path` and `step-path` for one part or `manifest-path` for a batch.
 
 The first installation can take several minutes. The Action uses pip's download cache on subsequent runs. Deeply nested JSON specifications now report `SPEC_PARSE_ERROR` consistently across platforms.
 

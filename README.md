@@ -71,7 +71,7 @@ Exit codes are `0` for `PASS`, `1` for `FAIL`, `2` for `INPUT_ERROR`, `3` for `U
 
 ## GitHub Action
 
-Use the v0.3.1 Action on Windows, Linux, or macOS runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
+Use the v0.3.1 Action on Windows and Linux runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
 
 ```yaml
 name: Verify delivered STEP
