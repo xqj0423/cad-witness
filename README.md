@@ -1,4 +1,4 @@
-# CAD Witness v0.2.1
+# CAD Witness
 
 CAD Witness verifies a delivered STEP model against an engineering specification. It runs offline after installation and produces a JSON report with measured evidence, a verdict, and SHA-256 bindings to the two inputs.
 
@@ -77,13 +77,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: xqj0423/cad-witness@main
+      - uses: xqj0423/cad-witness@v0.3.0
         with:
           spec-path: demo/counterbore/plate_4x_counterbore.spec.json
           step-path: demo/counterbore/plate_cb10_depth5.step
 ```
 
-Replace the demo paths with files in your checked-out repository. Relative paths are resolved from the workflow workspace. For batch verification, supply only `manifest-path`. Paths inside the manifest are relative to the manifest directory. After an Action release is available, pin the `uses` reference to its release tag.
+Replace the demo paths with files in your checked-out repository. Relative paths are resolved from the workflow workspace. For batch verification, supply only `manifest-path`. Paths inside the manifest are relative to the manifest directory.
 
 | Input | Default | Purpose |
 | --- | --- | --- |
@@ -113,8 +113,8 @@ Replace the demo paths with files in your checked-out repository. Relative paths
 
 The job summary shows the verdict and the total and failed findings across all reported parts. Findings are measurement, hole and extra-hole entries. If the report cannot be read, the summary shows the exit code alone.
 
-## v0.2.1 validation
+## v0.3.0 validation
 
-The v0.2.1 audit matched all 52 input robustness cases and all 224 public frozen cases. The full Windows suite passed 567 tests. Counterbore plates exported by build123d and OCP returned the expected verdicts for both nominal and oversize parts. The 56 held-out cases were not rerun.
+The full Windows suite passed 607 tests. The GitHub Action self-test checked a conforming STEP file under a path with spaces and Chinese characters, a nonconforming STEP file, a missing STEP file, and report upload when a mismatch was allowed. The 56 held-out cases were not rerun.
 
 See the [release notes](RELEASE_NOTES.md) for the validation breakdown and the [changelog](CHANGELOG.md) for changes by version. See the [third-party notices](THIRD-PARTY-NOTICES) for dependencies and calibration credits, and the [license](LICENSE) for the CAD Witness software.

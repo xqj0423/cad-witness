@@ -1,5 +1,8 @@
 name: CAD Witness STEP verification
 description: Verify a STEP model or a batch against engineering specifications on Windows.
+branding:
+  icon: check-circle
+  color: blue
 inputs:
   spec-path:
     description: JSON or YAML spec path for single-part verification.

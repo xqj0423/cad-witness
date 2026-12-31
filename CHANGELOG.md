@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Added a GitHub Action for single-part and batch STEP verification on `windows-latest`, with configurable verdict gates, JSON report artifacts, and findings counts in the job summary.
+- Added a pull-request and manual Action self-test for passing, failing, missing-input, and allowed-failure runs.
+
 ## 0.2.1
 
 - Report file write failures now return `INPUT_ERROR` (exit 2) with `OUTPUT_WRITE_ERROR`.
