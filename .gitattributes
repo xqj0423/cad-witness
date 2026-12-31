@@ -1,0 +1,3 @@
+# Verification reports bind the exact input bytes, including line endings.
+*.step -text
+*.spec.json -text

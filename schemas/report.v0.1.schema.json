@@ -7197,7 +7197,7 @@
       "title": "Timing Ms"
     },
     "tool_version": {
-      "default": "0.3.0",
+      "default": "0.3.1",
       "title": "Tool Version",
       "type": "string"
     },

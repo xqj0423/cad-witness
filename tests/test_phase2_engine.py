@@ -393,7 +393,7 @@ def test_executable_mixed_batch_retains_exact_case_verdicts(tmp_path):
     manifest.write_text(
         json.dumps([{"step": path.name, "spec": spec.name} for path in (good, bad, broken, wire)]), encoding="utf-8"
     )
-    entrypoint = Path(sys.executable).with_name("cad-witness.exe")
+    entrypoint = Path(sys.executable).with_name("cad-witness.exe" if sys.platform == "win32" else "cad-witness")
     command = [str(entrypoint), "verify", "--batch", str(manifest), "--json", "--deterministic"]
     proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=90)
     assert proc.returncode == 2, proc.stderr

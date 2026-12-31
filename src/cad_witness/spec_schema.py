@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from stat import S_ISREG
@@ -25,6 +26,9 @@ _RECT_DIMS = ("length_x_mm", "width_y_mm", "bbox_min_mm")
 _FLANGE_DIMS = ("outer_diameter_mm", "center_xy_mm", "z_min_mm")
 _RECT_TOLS = ("envelope_mm",)
 _FLANGE_TOLS = ("outer_diameter_mm", "center_xy_mm")
+_MAX_JSON_NESTING = 512
+_JSON_STRUCTURE = re.compile(r'"(?:[^"\\]|\\.)*"|[\[\]{}]', re.DOTALL)
+_DEPTH_ERROR = "Specification exceeds maximum nesting depth"
 PART_BRANCHES = {
     "rectangular_plate": (_RECT_DIMS, _FLANGE_DIMS, _RECT_TOLS, _FLANGE_TOLS),
     "circular_flange": (_FLANGE_DIMS, _RECT_DIMS, _FLANGE_TOLS, _RECT_TOLS),
@@ -720,11 +724,22 @@ def parse_spec_bytes(raw: bytes, *, suffix: str = ".json") -> SpecificationV01:
         if ext in {".yaml", ".yml"}:
             data = yaml.load(text, Loader=_UniqueKeyYamlLoader)
         else:
+            # Bound nesting before decoding so the diagnostic is independent
+            # of the interpreter build's recursion limit. Ignore quoted strings.
+            depth = 0
+            for token in _JSON_STRUCTURE.finditer(text):
+                char = text[token.start()]
+                if char in "[{":
+                    depth += 1
+                    if depth > _MAX_JSON_NESTING:
+                        raise SpecValidationError(_DEPTH_ERROR, code="SPEC_PARSE_ERROR")
+                elif char in "]}":
+                    depth -= 1
             data = json.loads(text, object_pairs_hook=_json_no_duplicate_keys)
     except SpecValidationError:
         raise
     except RecursionError as exc:
-        raise SpecValidationError("Specification exceeds maximum nesting depth", code="SPEC_PARSE_ERROR") from exc
+        raise SpecValidationError(_DEPTH_ERROR, code="SPEC_PARSE_ERROR") from exc
     except (yaml.YAMLError, ValueError) as exc:
         kind = "YAML" if ext in {".yaml", ".yml"} else "JSON"
         raise SpecValidationError(f"Invalid {kind} syntax", code="SPEC_PARSE_ERROR") from exc

@@ -9,7 +9,11 @@ permissions:
 
 jobs:
   action-selftest:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
       run:
@@ -42,7 +46,7 @@ jobs:
         with:
           spec-path: demo/counterbore/plate_4x_counterbore.spec.json
           step-path: demo/counterbore/plate_cb11_depth5.step
-          artifact-name: cad-witness-selftest-default-fail
+          artifact-name: cad-witness-selftest-default-fail-${{ matrix.os }}
 
       - name: Reject a missing STEP file
         id: missing
@@ -61,13 +65,15 @@ jobs:
           spec-path: demo/counterbore/plate_4x_counterbore.spec.json
           step-path: demo/counterbore/plate_cb11_depth5.step
           fail-on-fail: 'false'
-          artifact-name: cad-witness-selftest-allowed-fail
+          artifact-name: cad-witness-selftest-allowed-fail-${{ matrix.os }}
 
       - name: Assert Action outcomes and outputs
         env:
           RESULTS: ${{ toJSON(steps) }}
         run: |
           $results = $env:RESULTS | ConvertFrom-Json -AsHashtable
+          $evidence = Join-Path $env:RUNNER_TEMP 'cad-witness-selftest-evidence'
+          New-Item -ItemType Directory -Path $evidence | Out-Null
           $expectations = @{
             conforming    = @{ outcome = 'success'; code = '0'; verdict = 'PASS' }
             nonconforming = @{ outcome = 'failure'; code = '1'; verdict = 'FAIL' }
@@ -90,13 +96,14 @@ jobs:
             if ($json.exit_code -ne [int]$expected.code -or $json.verdict -cne $expected.verdict) {
               throw "Unexpected report contents for $key"
             }
+            Copy-Item -LiteralPath $report -Destination (Join-Path $evidence "$key.json")
             Write-Host "$key matched: $($expected.outcome), exit $($expected.code), $($expected.verdict)"
           }
 
       - name: Download the allowed-failure artifact
         uses: actions/download-artifact@v4
         with:
-          name: cad-witness-selftest-allowed-fail
+          name: cad-witness-selftest-allowed-fail-${{ matrix.os }}
           path: ${{ runner.temp }}/cad-witness-selftest-download
 
       - name: Assert the uploaded report matches the Action output
@@ -107,3 +114,10 @@ jobs:
           if ((Get-FileHash -LiteralPath $download).Hash -cne (Get-FileHash -LiteralPath $env:ORIGINAL_REPORT).Hash) {
             throw 'The downloaded report differs from the Action output.'
           }
+
+      - name: Upload deterministic self-test reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: cad-witness-selftest-reports-${{ matrix.os }}
+          path: ${{ runner.temp }}/cad-witness-selftest-evidence/
+          if-no-files-found: error

@@ -1,8 +1,10 @@
-# CAD Witness v0.3.0 release notes
+# CAD Witness v0.3.1 release notes
 
-In a `windows-latest` job, check out your repository and add `uses: xqj0423/cad-witness@v0.3.0` with `spec-path` and `step-path` for one part or `manifest-path` for a batch.
+In a Windows, Linux, or macOS job, check out your repository and add `uses: xqj0423/cad-witness@v0.3.1` with `spec-path` and `step-path` for one part or `manifest-path` for a batch.
 
-The Action supports `windows-latest` only. Non-Windows runners return exit code `2`. The first installation can take several minutes. The Action uses pip's download cache on subsequent runs.
+The first installation can take several minutes. The Action uses pip's download cache on subsequent runs. Deeply nested JSON specifications now report `SPEC_PARSE_ERROR` consistently across platforms.
+
+The package metadata and Trusted Publishing workflow are ready for the first PyPI release. After publication, install the CLI with `pip install cad-witness`.
 
 | Input | Default | Purpose |
 | --- | --- | --- |
@@ -32,8 +34,7 @@ The Action supports `windows-latest` only. Non-Windows runners return exit code 
 
 ## Validation
 
-- The first [Windows Action self-test](https://github.com/xqj0423/cad-witness/actions/runs/52957909234) passed in 2 minutes 27 seconds. It covered a conforming part under a path containing spaces and Chinese characters, a nonconforming part rejected by default, a missing STEP file, and a nonconforming part allowed with its report uploaded and downloaded for comparison.
-- The full Windows suite passed 607 tests.
+- Each supported runner collects 609 tests. The Action self-test covers a conforming part under a path containing spaces and Chinese characters, a nonconforming part rejected by default, a missing STEP file, and a nonconforming part allowed with its report uploaded and downloaded for comparison.
 - The 56 held-out cases were not rerun.
 
 See the [README](README.md#github-action) for a complete workflow example and the [changelog](CHANGELOG.md) for changes by version.
