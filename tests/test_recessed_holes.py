@@ -179,6 +179,71 @@ def test_solidworks_split_counterbores(workers, outer, verdict, code):
         assert dia["status"] == verdict.lower()
 
 
+@pytest.mark.parametrize(
+    ("step_name", "verdict", "code", "outer", "angle", "opening", "pos_status", "dia_status", "issue_kind"),
+    [
+        ("plate_cs10p5_ang90.step", "PASS", 0, 10.5, 90.0, "+Z", "pass", "pass", None),
+        ("plate_cs10p5_ang100.step", "FAIL", 1, 10.5, 100.0, "+Z", "fail", "pass", "angle"),
+        ("plate_cs11p5_ang90.step", "FAIL", 1, 11.5, 90.0, "+Z", "pass", "fail", None),
+        ("plate_cs10p5_ang90_negz.step", "FAIL", 1, 10.5, 90.0, "-Z", "fail", "pass", "opening"),
+    ],
+)
+def test_solidworks_split_countersinks(
+    workers, step_name, verdict, code, outer, angle, opening, pos_status, dia_status, issue_kind,
+):
+    import hashlib
+
+    from cad_witness.report_schema import VerificationReport, validate_report_strict
+
+    root = Path(__file__).parents[1] / "demo" / "countersink"
+    spec_path = root / "plate_4x_countersink.spec.json"
+    SPEC.validate(json.loads(spec_path.read_bytes()))
+    step_path = root / step_name
+    report = verify_step(step_path, spec_path, deterministic=True, batch_workers=workers)
+    assert (report.verdict, report.exit_code) == (verdict, code), report.summary_text
+    serialized = serialize_report_json(report, spec_binding=report.spec_binding)
+    result = json.loads(serialized)
+    REPORT.validate(result)
+    validate_report_strict(VerificationReport.model_validate(result), spec_binding=report.spec_binding)
+
+    if step_name == "plate_cs10p5_ang90.step":
+        repeat = verify_step(step_path, spec_path, deterministic=True, batch_workers=workers)
+        repeat_serialized = serialize_report_json(repeat, spec_binding=repeat.spec_binding)
+        assert hashlib.sha256(serialized.encode("utf-8")).hexdigest() == (
+            hashlib.sha256(repeat_serialized.encode("utf-8")).hexdigest()
+        )
+        assert serialized == repeat_serialized
+
+    for ok_check in ("dimensions", "topology", "solid_validity"):
+        assert result["checks"][ok_check]["status"] == "pass"
+    positions = result["checks"]["hole_positions"]
+    diameters = result["checks"]["hole_diameters"]
+    assert positions["actual_count"] == 4 and positions["status"] == pos_status
+    assert diameters["status"] == dia_status and len(diameters["holes"]) == 4
+
+    raw = result["worker_diagnostics"]["worker_b"]["observation"]["supplement"]["raw_holes"]
+    assert len(raw) == 4
+    for h in raw:
+        assert h["kind"] == "countersink" and h["opening"] == opening
+        assert h["recess_face_count"] == h["face_count"] == 2
+        assert h["semi_angle_deg"] == pytest.approx(angle / 2, abs=1e-9)
+
+    for pos, dia in zip(positions["holes"], diameters["holes"], strict=True):
+        assert pos["kind"] == "countersink" and pos["actual_opening"] == opening
+        assert pos["status"] == pos_status and pos["issue_kind"] == issue_kind
+        assert pos["actual_angle_deg"] == pytest.approx(angle, abs=1e-9)
+        assert pos["delta_angle_deg"] == pytest.approx(angle - 90.0, abs=1e-9)
+        assert dia["merged_face_count"] == 2 and dia["status"] == dia_status
+        assert dia["actual_mm"] == pytest.approx(5.5, abs=1e-9)
+        assert dia["actual_outer_diameter_mm"] == pytest.approx(outer, abs=1e-9)
+        assert dia["delta_outer_diameter_mm"] == pytest.approx(outer - 10.5, abs=1e-9)
+        if issue_kind == "opening":
+            hint = pos["repair_hint"] or ""
+            assert "open from +Z instead of -Z" in hint
+            assert "included angle deviation" not in hint
+            assert "signed XY deviation" not in hint
+
+
 @pytest.mark.parametrize("opening", ["+Z", "-Z"])
 def test_split_countersink_and_pilot(tmp_path, workers, opening):
     step, spec = tmp_path / "split.step", tmp_path / "spec.json"
