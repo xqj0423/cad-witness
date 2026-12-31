@@ -1,0 +1,12 @@
+{
+  "cases": [
+    {
+      "step": "01_flange_defective.step",
+      "spec": "../specs/motor_flange_100x15_6x8_pcd80.spec.json"
+    },
+    {
+      "step": "02_flange_fixed.step",
+      "spec": "../specs/motor_flange_100x15_6x8_pcd80.spec.json"
+    }
+  ]
+}
