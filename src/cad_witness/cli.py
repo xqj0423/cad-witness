@@ -127,6 +127,15 @@ def _write_report_atomic(
             temporary.unlink(missing_ok=True)
 
 
+def _write_json_stdout(text: str) -> None:
+    # Match the UTF-8 bytes written by --output, including when stdout is redirected.
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is None:
+        sys.stdout.write(text)
+    else:
+        buffer.write(text.encode("utf-8"))
+
+
 def _cli_input_error(
     args: argparse.Namespace, code: str, message: str, inputs: list[Path], *,
     write_output: bool = True, create_only: bool = False,
@@ -150,7 +159,7 @@ def _cli_input_error(
                 _write_report_atomic(Path(args.output), result, inputs, create_only=create_only)
             except OSError:
                 sys.stderr.write("Error: could not write the input-error report\n")
-        sys.stdout.write(result)
+        _write_json_stdout(result)
     return int(ExitCode.INPUT_ERROR)
 
 
@@ -251,7 +260,7 @@ def _run_verify(args: argparse.Namespace) -> int:
             return _cli_input_error(args, "OUTPUT_INPUT_COLLISION", "--output aliases an input file", inputs,
                                     write_output=False)
         if args.json or (args.output and verdict == Verdict.INPUT_ERROR):
-            sys.stdout.write(json_text)
+            _write_json_stdout(json_text)
         else:
             sys.stdout.write(
                 f"CAD Witness Batch | Verdict: {verdict.value} (exit {int(exit_code)}) | "
@@ -276,7 +285,7 @@ def _run_verify(args: argparse.Namespace) -> int:
         return _cli_input_error(args, "OUTPUT_INPUT_COLLISION", "--output aliases an input file", inputs,
                                 write_output=False)
     if args.json or (args.output and report.verdict == Verdict.INPUT_ERROR):
-        sys.stdout.write(json_text)
+        _write_json_stdout(json_text)
     else:
         sys.stdout.write(report.summary_text + "\n")
     return report.exit_code

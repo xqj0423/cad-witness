@@ -382,11 +382,6 @@ def _assigned_holes(spec: SpecificationV01, observed: list[ObservedHole], checks
                 return
     matched = dict(chosen)
     used = set(matched.values())
-    for i, hole_id in enumerate(ids):
-        if i not in matched and nominal[hole_id]["kind"] in RECESSED_KINDS:
-            raise HoleMatchingError(f"{hole_id}: no matching {nominal[hole_id]['kind']} structure")
-    if any(obs.b.kind in RECESSED_KINDS for j, obs in enumerate(observed) if j not in used):
-        raise HoleMatchingError("No specification matches the observed recessed hole structure")
     position_items, diameter_items = [], []
     for i, hole_id in enumerate(ids):
         if i in matched:
@@ -476,7 +471,7 @@ def evaluate_checks(
             return
         try:
             observed = reconcile_holes(a.holes, supplement.raw_holes)
-            if spec.holes and not observed and not any(h.kind in RECESSED_KINDS for h in spec.holes):
+            if spec.holes and not observed:
                 record_confirmed_zero_holes(spec, inputs, diagnostics, checks)
                 return
             _assigned_holes(spec, observed, checks)

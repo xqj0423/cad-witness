@@ -109,7 +109,7 @@ def test_bottom_opening_and_mixed_holes(tmp_path, workers, recessed_step):
     assert report.checks.hole_positions.actual_count == 2
 
 
-@pytest.mark.parametrize("structure", ["plain", "wrong_kind", "eccentric", "missing"])
+@pytest.mark.parametrize("structure", ["plain", "wrong_kind", "eccentric"])
 def test_unmatched_recess_is_unsupported(tmp_path, workers, recessed_step, structure):
     kind, step = recessed_step
     spec = tmp_path / "spec.json"
@@ -117,7 +117,7 @@ def test_unmatched_recess_is_unsupported(tmp_path, workers, recessed_step, struc
         kind = "counterbore" if kind == "countersink" else "countersink"
     else:
         step = tmp_path / "other.step"
-        holes = [] if structure == "missing" else [(20, 20, 8, None, None)]
+        holes = [(20, 20, 8, None, None)]
         if structure == "eccentric":
             holes.append((20.5, 20, 14, 3, "+Z"))
         _step(step, variant=kind, holes=holes)
@@ -126,6 +126,35 @@ def test_unmatched_recess_is_unsupported(tmp_path, workers, recessed_step, struc
     assert report.exit_code == 3, report.summary_text
     assert report.checks.hole_positions.reason
     assert not report.checks.hole_diameters.holes
+
+
+@pytest.mark.parametrize("count_error", ["all_missing", "recess_missing", "recess_extra"])
+def test_recess_count_defects_fail(tmp_path, workers, recessed_step, count_error):
+    kind, recess_step = recessed_step
+    step, spec = tmp_path / "count.step", tmp_path / "spec.json"
+    recess = _recess(kind)
+    ordinary = _hole("H2", 36, 20)
+    if count_error == "recess_extra":
+        step = recess_step
+        _spec(spec, [])
+    elif count_error == "recess_missing":
+        _step(step, holes=[(36, 20, 8, None, None)])
+        _spec(spec, [recess, ordinary])
+    else:
+        _step(step, holes=[])
+        _spec(spec, [recess])
+
+    report = verify_step(step, spec, batch_workers=workers, deterministic=True)
+    assert (report.verdict, report.exit_code) == ("FAIL", 1), report.summary_text
+    result = json.loads(serialize_report_json(report, spec_binding=report.spec_binding))
+    REPORT.validate(result)
+    pos = result["checks"]["hole_positions"]
+    assert pos["actual_count"] == (0 if count_error == "all_missing" else 1)
+    if count_error == "recess_extra":
+        assert [hole["kind"] for hole in pos["extra_holes"]] == [kind]
+    else:
+        assert [hole["hole_id"] for hole in pos["holes"] if hole["issue_kind"] == "missing"] == ["H1"]
+        assert result["checks"]["hole_diameters"]["holes"][0]["expected_outer_diameter_mm"] == 14
 
 
 @pytest.mark.parametrize(("kind", "change"), [

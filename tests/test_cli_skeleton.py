@@ -81,6 +81,31 @@ def test_cli_exit_2_on_bad_unit_and_truncated_step(tmp_path: Path, capsys) -> No
     assert payload2["errors"][0]["code"] == "STEP_TRUNCATED"
 
 
+@pytest.mark.parametrize("mode", ["single", "batch", "invalid_argument"])
+def test_json_stdout_is_utf8_and_matches_output_file(tmp_path, mode):
+    step = tmp_path / "\u96f6\u4ef6.step"
+    spec = tmp_path / "invalid.json"
+    spec.write_text("{}", encoding="utf-8")
+    report = tmp_path / "report.json"
+    args = [str(step), "--spec", str(spec)]
+    if mode == "batch":
+        manifest = tmp_path / "batch.json"
+        manifest.write_text(json.dumps([{"step": step.name, "spec": spec.name}]), encoding="utf-8")
+        args = ["--batch", str(manifest)]
+    elif mode == "invalid_argument":
+        args += ["--worker-timeout", "nan"]
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "cad_witness.cli", "verify", *args,
+         "--json", "--deterministic", "--output", str(report)],
+        capture_output=True, env={**os.environ, "PYTHONIOENCODING": "ascii"}, timeout=30,
+    )
+    assert proc.returncode == 2, proc.stderr
+    assert proc.stdout == report.read_bytes()
+    assert step.name.encode("utf-8") in proc.stdout
+    assert json.loads(proc.stdout)["verdict"] == "INPUT_ERROR"
+
+
 def _write_one_hole_spec(path, original_spec, *, solid_count=None):
     spec = json.loads(original_spec.read_text(encoding="utf-8"))
     spec["hole_tolerances"] = {"position_mm": 0.05, "diameter_mm": 0.05}

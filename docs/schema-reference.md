@@ -52,7 +52,7 @@ For example, replace `hole_tolerances` and `holes` in the 12 mm plate in Example
 }
 ```
 
-Python validates the diameter and thickness comparisons at input time (exit 2). Both workers must identify a through pilot and a coaxial recess. Worker B checks the shared circular rims of the annular shoulder (including single-face shoulders and coplanar, same-normal-sign split shoulders connected across linear seams) or conical face and the span between external caps. An unrecognized or mismatched structure is unsupported (exit 3). Missing declared recessed holes, unexpected extra recessed holes, or minimum-cost XY assignments that pair a recessed hole with an ordinary hole of a different kind also fail closed as `UNSUPPORTED` (exit 3) rather than reporting ordinary `missing` or `extra_holes` failures. A recognized hole with an out-of-tolerance measurement or reversed opening fails (exit 1).
+Python validates the diameter and thickness comparisons at input time (exit 2). Both workers must identify a through pilot and a coaxial recess. Worker B checks the shared circular rims of the annular shoulder (including single-face shoulders and coplanar, same-normal-sign split shoulders connected across linear seams) or conical face and the span between external caps. An unrecognized structure or a minimum-cost XY assignment that pairs different hole kinds involving a recess is unsupported (exit 3). When both workers confirm the observed holes and the assignment identifies a missing or extra hole, the hole count fails (exit 1), including for recessed holes. A recognized hole with an out-of-tolerance measurement or reversed opening also fails (exit 1).
 
 ### Cross-field validation
 

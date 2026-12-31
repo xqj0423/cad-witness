@@ -587,7 +587,6 @@ def can_certify_zero_hole_deficit(
     """Apply the same zero-hole failure rule to generation and spec-bound validation."""
     return (
         spec.topology.solid_count == 1 and bool(spec.holes)
-        and not any(h.kind in RECESSED_KINDS for h in spec.holes)
         and _has_reliable_zero_hole_observations(inputs, diagnostics)
     )
 
@@ -1347,6 +1346,7 @@ def record_confirmed_zero_holes(
                 hole_id=hole_id, status=CheckStatus.FAIL, issue_kind="missing", evidence_source=source,
                 kind=hole["kind"], expected_xy_mm=hole["xy"], expected_axis=hole["axis"],
                 position_tolerance_mm=hole["position_tolerance"], expected_depth_mm=hole["depth"],
+                expected_angle_deg=hole["angle"], angle_tolerance_deg=hole["angle_tolerance"],
                 expected_opening=hole["opening"], depth_tolerance_mm=hole["depth_tolerance"],
                 repair_hint=f"Add {hole_id} at {hole['xy']} mm with diameter {hole['diameter']:g} mm.",
             )
@@ -1358,6 +1358,7 @@ def record_confirmed_zero_holes(
         holes=[
             HoleDiameterEvidence(
                 hole_id=hole_id, status=CheckStatus.FAIL, expected_mm=hole["diameter"],
+                expected_outer_diameter_mm=hole["outer_diameter"], outer_diameter_tolerance_mm=hole["outer_tolerance"],
                 tolerance_mm=hole["diameter_tolerance"], evidence_source=source,
                 repair_hint=f"Add {hole_id} with diameter {hole['diameter']:g} mm.",
             )
