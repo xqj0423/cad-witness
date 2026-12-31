@@ -1,0 +1,2724 @@
+{
+  "counts": {
+    "failed": 1,
+    "input_errors": 0,
+    "internal_errors": 0,
+    "passed": 1,
+    "total": 2,
+    "unsupported": 0
+  },
+  "deterministic": true,
+  "exit_code": 1,
+  "reports": [
+    {
+      "checks": {
+        "dimensions": {
+          "items": [
+            {
+              "actual": 15.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 15.0,
+              "name": "thickness",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 100.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 100.0,
+              "name": "outer_diameter",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 0.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 0.0,
+              "name": "center_x",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 0.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 0.0,
+              "name": "center_y",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 0.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 0.0,
+              "name": "z_min",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 15.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 15.0,
+              "name": "z_max",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            }
+          ],
+          "outer_cylinder_continuous_cap_to_cap": true,
+          "outer_cylinder_is_full_360": true,
+          "reason": null,
+          "status": "pass",
+          "worker_b_outer_cylinder_index": 0
+        },
+        "hole_diameters": {
+          "holes": [
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H1",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 5,
+              "worker_b_hole_index": 3
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H2",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 4,
+              "worker_b_hole_index": 5
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H3",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 2,
+              "worker_b_hole_index": 4
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H4",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 0,
+              "worker_b_hole_index": 1
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H5",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 1,
+              "worker_b_hole_index": 0
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H6",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 3,
+              "worker_b_hole_index": 2
+            }
+          ],
+          "reason": null,
+          "status": "pass"
+        },
+        "hole_positions": {
+          "actual_count": 6,
+          "ambiguity_detail": null,
+          "expected_count": 6,
+          "extra_holes": [],
+          "holes": [
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                40.0,
+                0.0
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 0.0,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                40.0,
+                0.0
+              ],
+              "hole_id": "H1",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 0.0,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 5,
+              "worker_b_hole_index": 3
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                21.0,
+                36.373066958946
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 1.0,
+              "delta_y_mm": 1.73205080756845,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                20.0,
+                34.64101615137755
+              ],
+              "hole_id": "H2",
+              "issue_kind": "position",
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 1.9999999999996299,
+              "repair_hint": "H2: signed XY deviation X +1 mm, Y +1.73205080757 mm. move X -1 mm and Y -1.73205080757 mm to nominal",
+              "status": "fail",
+              "worker_a_hole_index": 4,
+              "worker_b_hole_index": 5
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                -20.0,
+                34.641016151378
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 4.5e-13,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                -20.0,
+                34.64101615137755
+              ],
+              "hole_id": "H3",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 4.5e-13,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 2,
+              "worker_b_hole_index": 4
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                -40.0,
+                4.898587196589e-15
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 4.898587196589e-15,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                -40.0,
+                0.0
+              ],
+              "hole_id": "H4",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 4.898587196589e-15,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 0,
+              "worker_b_hole_index": 1
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                -20.0,
+                -34.64101615137
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 7.55e-12,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                -20.0,
+                -34.64101615137755
+              ],
+              "hole_id": "H5",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 7.55e-12,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 1,
+              "worker_b_hole_index": 0
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                20.0,
+                -34.64101615137
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 7.55e-12,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                20.0,
+                -34.64101615137755
+              ],
+              "hole_id": "H6",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 7.55e-12,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 3,
+              "worker_b_hole_index": 2
+            }
+          ],
+          "reason": null,
+          "status": "fail"
+        },
+        "solid_validity": {
+          "items": [
+            {
+              "actual": true,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": true,
+              "name": "occt_valid",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": 113285.831088,
+              "delta": 113285.831088,
+              "detail": "Requires volume_mm3 > 0.",
+              "evidence_source": "Worker B OCP observation",
+              "expected": 0,
+              "name": "positive_volume",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": true,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": true,
+              "name": "closed_shell",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            }
+          ],
+          "measured": {
+            "all_shells_closed": true,
+            "occt_valid": true,
+            "volume_mm3": 113285.831088
+          },
+          "reason": null,
+          "status": "pass"
+        },
+        "topology": {
+          "items": [
+            {
+              "actual": 1,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": 1,
+              "name": "solid_count",
+              "status": "pass",
+              "tolerance": 0.0,
+              "unit": null
+            },
+            {
+              "actual": true,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": true,
+              "name": "closed_shell",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": 9,
+              "delta": null,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": null,
+              "name": "face_count",
+              "status": "not_verified",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": 21,
+              "delta": null,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": null,
+              "name": "edge_count",
+              "status": "not_verified",
+              "tolerance": null,
+              "unit": null
+            }
+          ],
+          "measured": {
+            "all_shells_closed": true,
+            "edge_count": 21,
+            "edge_occurrence_count": 42,
+            "face_count": 9,
+            "free_face_count": 0,
+            "free_shell_count": 0,
+            "shell_count": 1,
+            "solid_count": 1,
+            "unique_edge_count": 21,
+            "vertex_count": 84
+          },
+          "reason": null,
+          "status": "pass"
+        }
+      },
+      "dependency_versions": {
+        "PyYAML": "6.0.5",
+        "brep-witness-bench": "0.3.0",
+        "build123d": "0.15.0",
+        "cadparts-witness": "0.3.0",
+        "cadquery-ocp": "8.0.1.2.0",
+        "jsonschema": "4.26.0",
+        "nanocct": "8.0.2.2",
+        "pydantic": "2.14.4",
+        "python": "3.12.16",
+        "scipy": "1.18.1"
+      },
+      "deterministic": true,
+      "errors": [],
+      "exit_code": 1,
+      "inputs": {
+        "part_id": "MOTOR-FLANGE-100x15-6x8-PCD80",
+        "spec_file": "motor_flange_100x15_6x8_pcd80.spec.json",
+        "spec_sha256": "8ef496e73802ec7a4a7f7fe7a491ef9145fe9aee6742c74c74d0379e117360dd",
+        "step_file": "01_flange_defective.step",
+        "step_length_unit": "mm",
+        "step_schema": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+        "step_sha256": "24af8c2e4eebcaf0dc0bdf2854ce6f29b9964343170ad144d8622d32c656fc00"
+      },
+      "limitations": [
+        "v0.1 verifies only five declared items (dimensions, hole positions, hole diameters, topology, solid validity) on STEP models in mm under an explicit coordinate system.",
+        "PASS does not certify overall mechanical design correctness, structural strength, manufacturability, assembly fit, GD&T compliance, or native CAD editability.",
+        "OCCT BRepCheck_Analyzer does not provide an exhaustive proof against all possible geometric self-intersections.",
+        "Dual-source observation (cadparts-witness/nanocct and brep-witness-bench/cadquery-ocp) both belong to the Open CASCADE (OCCT) family; this provides cross-pipeline corroboration, not two independent CAD kernels."
+      ],
+      "policy": {
+        "boundary_rule": "closed_interval",
+        "dual_source_conflict_threshold_mm": 0.001,
+        "float_guard_mm": 1e-09,
+        "float_guard_note": "Closed-interval rule |delta| <= tolerance + 1e-9 mm eliminates IEEE 754 binary rounding only; not an engineering tolerance relaxation. Reported deltas are raw unadjusted measurements."
+      },
+      "schema_version": "0.1",
+      "summary_text": "CAD Witness v0.3.1 | Verdict: FAIL (exit 1)\nSTEP: 01_flange_defective.step (sha256=24af8c2e4eeb)\nSpec: motor_flange_100x15_6x8_pcd80.spec.json (part_id=MOTOR-FLANGE-100x15-6x8-PCD80, sha256=8ef496e73802)\nChecks:\n  - dimensions: pass\n  - hole_positions: fail\n  - hole_diameters: pass\n  - topology: pass\n  - solid_validity: pass\n    * hole H2 [fail]: position | H2: signed XY deviation X +1 mm, Y +1.73205080757 mm. move X -1 mm and Y -1.73205080757 mm to nominal\nUnverified warnings:\n  - topology.face_count not declared in spec (not_verified).\n  - topology.edge_count not declared in spec (not_verified).",
+      "timing_ms": null,
+      "tool_version": "0.3.1",
+      "unverified_items": [
+        "topology.face_count",
+        "topology.edge_count"
+      ],
+      "unverified_warnings": [
+        "topology.face_count not declared in spec (not_verified).",
+        "topology.edge_count not declared in spec (not_verified)."
+      ],
+      "verdict": "FAIL",
+      "worker_diagnostics": {
+        "worker_a": {
+          "elapsed_ms": null,
+          "error_summary": null,
+          "exit_code": 0,
+          "observation": {
+            "frame": "part-xy",
+            "holes": [
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      4
+                    ],
+                    "x": -40.0,
+                    "y": 4.898587196589e-15,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": -40.0,
+                "y": 4.898587196589e-15,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      3
+                    ],
+                    "x": -20.0,
+                    "y": -34.64101615137,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": -20.0,
+                "y": -34.64101615137,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      7
+                    ],
+                    "x": -20.0,
+                    "y": 34.641016151378,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": -20.0,
+                "y": 34.641016151378,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      5
+                    ],
+                    "x": 20.0,
+                    "y": -34.64101615137,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": 20.0,
+                "y": -34.64101615137,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      8
+                    ],
+                    "x": 21.0,
+                    "y": 36.373066958946,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": 21.0,
+                "y": 36.373066958946,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      6
+                    ],
+                    "x": 40.0,
+                    "y": 0.0,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": 40.0,
+                "y": 0.0,
+                "z": 15.0
+              }
+            ],
+            "outline": {
+              "planes_z": [
+                0.0,
+                15.0
+              ],
+              "profiles": [
+                {
+                  "center": [
+                    0.0,
+                    0.0
+                  ],
+                  "radius": 50.0,
+                  "type": "circle"
+                },
+                {
+                  "center": [
+                    0.0,
+                    0.0
+                  ],
+                  "radius": 50.0,
+                  "type": "circle"
+                }
+              ],
+              "regions": [
+                [
+                  2
+                ],
+                [
+                  1
+                ]
+              ]
+            },
+            "solids": 1,
+            "units": "mm",
+            "valid": true,
+            "volume_mm3": 113285.83108845237
+          },
+          "observed_hole_count": 6,
+          "observed_solid_count": 1,
+          "observed_step_sha256": "24af8c2e4eebcaf0dc0bdf2854ce6f29b9964343170ad144d8622d32c656fc00",
+          "ran": true,
+          "runtime_versions": {
+            "build123d": "0.15.0",
+            "cadparts-witness": "0.3.0",
+            "nanocct": "8.0.2.2"
+          },
+          "status": "ok",
+          "stderr_sha256": null,
+          "timed_out": false,
+          "worker": "worker_a_cadparts"
+        },
+        "worker_b": {
+          "elapsed_ms": null,
+          "error_summary": null,
+          "exit_code": 0,
+          "observation": {
+            "inspection": {
+              "bbox_mm": {
+                "max_mm": [
+                  50.0,
+                  50.0,
+                  15.0
+                ],
+                "min_mm": [
+                  -50.0,
+                  -50.0,
+                  0.0
+                ],
+                "size_mm": [
+                  100.0,
+                  100.0,
+                  15.0
+                ]
+              },
+              "bosses": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    0.0,
+                    0.0,
+                    7.5
+                  ],
+                  "diameter_mm": 100.0,
+                  "face_count": 1,
+                  "length_mm": 15.0,
+                  "radius_mm": 50.0
+                }
+              ],
+              "centroid_mm": [
+                -0.006656,
+                -0.011528,
+                7.5
+              ],
+              "chamfer_candidates": [],
+              "cones": [],
+              "edge_count": 42,
+              "face_count": 9,
+              "fillet_arcs": [],
+              "holes": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    -40.0,
+                    0.0,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    -20.0,
+                    -34.64102,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    -20.0,
+                    34.64102,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    20.0,
+                    -34.64102,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    21.0,
+                    36.37307,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    40.0,
+                    0.0,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                }
+              ],
+              "is_closed": true,
+              "limitations": [],
+              "shell_count": 1,
+              "solid_count": 1,
+              "spheres": [],
+              "surface_area_mm2": 22079.113169,
+              "surface_type_counts": {
+                "bspline": 0,
+                "cone": 0,
+                "cylinder": 7,
+                "other": 0,
+                "plane": 2,
+                "sphere": 0,
+                "torus": 0
+              },
+              "topology_valid": true,
+              "vertex_count": 84,
+              "volume_mm3": 113285.831088
+            },
+            "supplement": {
+              "all_shells_closed": true,
+              "exact_bbox_max_mm": [
+                50.0,
+                50.0,
+                15.0
+              ],
+              "exact_bbox_min_mm": [
+                -50.0,
+                -50.0,
+                0.0
+              ],
+              "external_bottom_cap_z_mm": 0.0,
+              "external_cap_planes": [
+                {
+                  "area_mm2": 7552.388739229864,
+                  "face_count": 1,
+                  "is_external_cap": true,
+                  "normal_z_sign": -1,
+                  "z_mm": 0.0
+                },
+                {
+                  "area_mm2": 7552.388739229864,
+                  "face_count": 1,
+                  "is_external_cap": true,
+                  "normal_z_sign": 1,
+                  "z_mm": 15.0
+                }
+              ],
+              "external_cap_thickness_mm": 15.0,
+              "external_top_cap_z_mm": 15.0,
+              "free_face_count": 0,
+              "free_shell_count": 0,
+              "free_shells_closed": true,
+              "interior_z_planes": [],
+              "non_z_cylindrical_face_count": 0,
+              "outer_cylinders": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    0.0,
+                    0.0
+                  ],
+                  "continuous_cap_to_cap": true,
+                  "diameter_mm": 100.0,
+                  "expected_full_lateral_area_mm2": 4712.38898038469,
+                  "face_count": 1,
+                  "has_inner_cutout": false,
+                  "is_full_360": true,
+                  "lateral_area_mm2": 4712.388980385002,
+                  "matches_external_caps": true,
+                  "radius_mm": 50.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                }
+              ],
+              "raw_holes": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    -20.0,
+                    -34.64101615137
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    -40.0,
+                    4.898587196589e-15
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    20.0,
+                    -34.64101615137
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    40.0,
+                    0.0
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    -20.0,
+                    34.641016151378
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    21.0,
+                    36.373066958946
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                }
+              ],
+              "solid_shell_count": 1,
+              "solid_shells_closed": true,
+              "unique_edge_count": 21
+            }
+          },
+          "observed_hole_count": 6,
+          "observed_solid_count": 1,
+          "observed_step_sha256": "24af8c2e4eebcaf0dc0bdf2854ce6f29b9964343170ad144d8622d32c656fc00",
+          "ran": true,
+          "runtime_versions": {
+            "brep-witness-bench": "0.3.0",
+            "cadquery-ocp": "8.0.1.2.0"
+          },
+          "status": "ok",
+          "stderr_sha256": null,
+          "timed_out": false,
+          "worker": "worker_b_brep_ocp"
+        }
+      }
+    },
+    {
+      "checks": {
+        "dimensions": {
+          "items": [
+            {
+              "actual": 15.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 15.0,
+              "name": "thickness",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 100.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 100.0,
+              "name": "outer_diameter",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 0.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 0.0,
+              "name": "center_x",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 0.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 0.0,
+              "name": "center_y",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 0.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 0.0,
+              "name": "z_min",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            },
+            {
+              "actual": 15.0,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected": 15.0,
+              "name": "z_max",
+              "status": "pass",
+              "tolerance": 0.1,
+              "unit": null
+            }
+          ],
+          "outer_cylinder_continuous_cap_to_cap": true,
+          "outer_cylinder_is_full_360": true,
+          "reason": null,
+          "status": "pass",
+          "worker_b_outer_cylinder_index": 0
+        },
+        "hole_diameters": {
+          "holes": [
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H1",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 5,
+              "worker_b_hole_index": 3
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H2",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 4,
+              "worker_b_hole_index": 5
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H3",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 2,
+              "worker_b_hole_index": 4
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H4",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 0,
+              "worker_b_hole_index": 1
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H5",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 1,
+              "worker_b_hole_index": 0
+            },
+            {
+              "actual_mm": 8.0,
+              "angular_coverage_deg": 360.0,
+              "delta_mm": 0.0,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_mm": 8.0,
+              "hole_id": "H6",
+              "merged_face_count": 1,
+              "repair_hint": null,
+              "status": "pass",
+              "tolerance_mm": 0.1,
+              "worker_a_hole_index": 3,
+              "worker_b_hole_index": 2
+            }
+          ],
+          "reason": null,
+          "status": "pass"
+        },
+        "hole_positions": {
+          "actual_count": 6,
+          "ambiguity_detail": null,
+          "expected_count": 6,
+          "extra_holes": [],
+          "holes": [
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                40.0,
+                0.0
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 0.0,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                40.0,
+                0.0
+              ],
+              "hole_id": "H1",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 0.0,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 5,
+              "worker_b_hole_index": 3
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                20.0,
+                34.641016151378
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 4.5e-13,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                20.0,
+                34.64101615137755
+              ],
+              "hole_id": "H2",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 4.5e-13,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 4,
+              "worker_b_hole_index": 5
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                -20.0,
+                34.641016151378
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 4.5e-13,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                -20.0,
+                34.64101615137755
+              ],
+              "hole_id": "H3",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 4.5e-13,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 2,
+              "worker_b_hole_index": 4
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                -40.0,
+                4.898587196589e-15
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 4.898587196589e-15,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                -40.0,
+                0.0
+              ],
+              "hole_id": "H4",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 4.898587196589e-15,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 0,
+              "worker_b_hole_index": 1
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                -20.0,
+                -34.64101615137
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 7.55e-12,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                -20.0,
+                -34.64101615137755
+              ],
+              "hole_id": "H5",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 7.55e-12,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 1,
+              "worker_b_hole_index": 0
+            },
+            {
+              "actual_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "actual_depth_mm": null,
+              "actual_opening": null,
+              "actual_xy_mm": [
+                20.0,
+                -34.64101615137
+              ],
+              "delta_depth_mm": null,
+              "delta_x_mm": 0.0,
+              "delta_y_mm": 7.55e-12,
+              "depth_tolerance_mm": null,
+              "evidence_source": "Worker A and Worker B unrounded observations",
+              "expected_axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "expected_depth_mm": null,
+              "expected_opening": null,
+              "expected_xy_mm": [
+                20.0,
+                -34.64101615137755
+              ],
+              "hole_id": "H6",
+              "issue_kind": null,
+              "kind": "through",
+              "position_tolerance_mm": 0.1,
+              "radial_delta_mm": 7.55e-12,
+              "repair_hint": null,
+              "status": "pass",
+              "worker_a_hole_index": 3,
+              "worker_b_hole_index": 2
+            }
+          ],
+          "reason": null,
+          "status": "pass"
+        },
+        "solid_validity": {
+          "items": [
+            {
+              "actual": true,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": true,
+              "name": "occt_valid",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": 113285.831088,
+              "delta": 113285.831088,
+              "detail": "Requires volume_mm3 > 0.",
+              "evidence_source": "Worker B OCP observation",
+              "expected": 0,
+              "name": "positive_volume",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": true,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": true,
+              "name": "closed_shell",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            }
+          ],
+          "measured": {
+            "all_shells_closed": true,
+            "occt_valid": true,
+            "volume_mm3": 113285.831088
+          },
+          "reason": null,
+          "status": "pass"
+        },
+        "topology": {
+          "items": [
+            {
+              "actual": 1,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": 1,
+              "name": "solid_count",
+              "status": "pass",
+              "tolerance": 0.0,
+              "unit": null
+            },
+            {
+              "actual": true,
+              "delta": 0.0,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": true,
+              "name": "closed_shell",
+              "status": "pass",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": 9,
+              "delta": null,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": null,
+              "name": "face_count",
+              "status": "not_verified",
+              "tolerance": null,
+              "unit": null
+            },
+            {
+              "actual": 21,
+              "delta": null,
+              "detail": null,
+              "evidence_source": "Worker B OCP observation",
+              "expected": null,
+              "name": "edge_count",
+              "status": "not_verified",
+              "tolerance": null,
+              "unit": null
+            }
+          ],
+          "measured": {
+            "all_shells_closed": true,
+            "edge_count": 21,
+            "edge_occurrence_count": 42,
+            "face_count": 9,
+            "free_face_count": 0,
+            "free_shell_count": 0,
+            "shell_count": 1,
+            "solid_count": 1,
+            "unique_edge_count": 21,
+            "vertex_count": 84
+          },
+          "reason": null,
+          "status": "pass"
+        }
+      },
+      "dependency_versions": {
+        "PyYAML": "6.0.5",
+        "brep-witness-bench": "0.3.0",
+        "build123d": "0.15.0",
+        "cadparts-witness": "0.3.0",
+        "cadquery-ocp": "8.0.1.2.0",
+        "jsonschema": "4.26.0",
+        "nanocct": "8.0.2.2",
+        "pydantic": "2.14.4",
+        "python": "3.12.16",
+        "scipy": "1.18.1"
+      },
+      "deterministic": true,
+      "errors": [],
+      "exit_code": 0,
+      "inputs": {
+        "part_id": "MOTOR-FLANGE-100x15-6x8-PCD80",
+        "spec_file": "motor_flange_100x15_6x8_pcd80.spec.json",
+        "spec_sha256": "8ef496e73802ec7a4a7f7fe7a491ef9145fe9aee6742c74c74d0379e117360dd",
+        "step_file": "02_flange_fixed.step",
+        "step_length_unit": "mm",
+        "step_schema": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+        "step_sha256": "adfe064d2de61007c18214631d4ec5cded466cd9f13b92cac0e0925f6ea24881"
+      },
+      "limitations": [
+        "v0.1 verifies only five declared items (dimensions, hole positions, hole diameters, topology, solid validity) on STEP models in mm under an explicit coordinate system.",
+        "PASS does not certify overall mechanical design correctness, structural strength, manufacturability, assembly fit, GD&T compliance, or native CAD editability.",
+        "OCCT BRepCheck_Analyzer does not provide an exhaustive proof against all possible geometric self-intersections.",
+        "Dual-source observation (cadparts-witness/nanocct and brep-witness-bench/cadquery-ocp) both belong to the Open CASCADE (OCCT) family; this provides cross-pipeline corroboration, not two independent CAD kernels."
+      ],
+      "policy": {
+        "boundary_rule": "closed_interval",
+        "dual_source_conflict_threshold_mm": 0.001,
+        "float_guard_mm": 1e-09,
+        "float_guard_note": "Closed-interval rule |delta| <= tolerance + 1e-9 mm eliminates IEEE 754 binary rounding only; not an engineering tolerance relaxation. Reported deltas are raw unadjusted measurements."
+      },
+      "schema_version": "0.1",
+      "summary_text": "CAD Witness v0.3.1 | Verdict: PASS (exit 0)\nSTEP: 02_flange_fixed.step (sha256=adfe064d2de6)\nSpec: motor_flange_100x15_6x8_pcd80.spec.json (part_id=MOTOR-FLANGE-100x15-6x8-PCD80, sha256=8ef496e73802)\nChecks:\n  - dimensions: pass\n  - hole_positions: pass\n  - hole_diameters: pass\n  - topology: pass\n  - solid_validity: pass\nUnverified warnings:\n  - topology.face_count not declared in spec (not_verified).\n  - topology.edge_count not declared in spec (not_verified).",
+      "timing_ms": null,
+      "tool_version": "0.3.1",
+      "unverified_items": [
+        "topology.face_count",
+        "topology.edge_count"
+      ],
+      "unverified_warnings": [
+        "topology.face_count not declared in spec (not_verified).",
+        "topology.edge_count not declared in spec (not_verified)."
+      ],
+      "verdict": "PASS",
+      "worker_diagnostics": {
+        "worker_a": {
+          "elapsed_ms": null,
+          "error_summary": null,
+          "exit_code": 0,
+          "observation": {
+            "frame": "part-xy",
+            "holes": [
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      4
+                    ],
+                    "x": -40.0,
+                    "y": 4.898587196589e-15,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": -40.0,
+                "y": 4.898587196589e-15,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      3
+                    ],
+                    "x": -20.0,
+                    "y": -34.64101615137,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": -20.0,
+                "y": -34.64101615137,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      7
+                    ],
+                    "x": -20.0,
+                    "y": 34.641016151378,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": -20.0,
+                "y": 34.641016151378,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      5
+                    ],
+                    "x": 20.0,
+                    "y": -34.64101615137,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": 20.0,
+                "y": -34.64101615137,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      8
+                    ],
+                    "x": 20.0,
+                    "y": 34.641016151378,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": 20.0,
+                "y": 34.641016151378,
+                "z": 15.0
+              },
+              {
+                "axis": [
+                  0,
+                  0,
+                  1
+                ],
+                "depth": 15.0,
+                "diameter": 8.0,
+                "evidence": {
+                  "checks": [
+                    "full lateral area",
+                    "shared circular rims",
+                    "radial material",
+                    "axis void",
+                    "end probes"
+                  ],
+                  "end_faces": [
+                    2
+                  ],
+                  "end_regions": [
+                    [
+                      2
+                    ]
+                  ],
+                  "end_z": 0.0,
+                  "entry_face": 1,
+                  "entry_region": [
+                    1
+                  ],
+                  "termination": "open"
+                },
+                "max_axis_drift_mm": 0.0,
+                "opening": "+Z",
+                "stages": [
+                  {
+                    "axis_drift_mm": 0.0,
+                    "depth": 15.0,
+                    "diameter": 8.0,
+                    "faces": [
+                      6
+                    ],
+                    "x": 40.0,
+                    "y": 0.0,
+                    "z_max": 15.0,
+                    "z_min": 0.0
+                  }
+                ],
+                "through": true,
+                "type": "through",
+                "x": 40.0,
+                "y": 0.0,
+                "z": 15.0
+              }
+            ],
+            "outline": {
+              "planes_z": [
+                0.0,
+                15.0
+              ],
+              "profiles": [
+                {
+                  "center": [
+                    0.0,
+                    0.0
+                  ],
+                  "radius": 50.0,
+                  "type": "circle"
+                },
+                {
+                  "center": [
+                    0.0,
+                    0.0
+                  ],
+                  "radius": 50.0,
+                  "type": "circle"
+                }
+              ],
+              "regions": [
+                [
+                  2
+                ],
+                [
+                  1
+                ]
+              ]
+            },
+            "solids": 1,
+            "units": "mm",
+            "valid": true,
+            "volume_mm3": 113285.83108845238
+          },
+          "observed_hole_count": 6,
+          "observed_solid_count": 1,
+          "observed_step_sha256": "adfe064d2de61007c18214631d4ec5cded466cd9f13b92cac0e0925f6ea24881",
+          "ran": true,
+          "runtime_versions": {
+            "build123d": "0.15.0",
+            "cadparts-witness": "0.3.0",
+            "nanocct": "8.0.2.2"
+          },
+          "status": "ok",
+          "stderr_sha256": null,
+          "timed_out": false,
+          "worker": "worker_a_cadparts"
+        },
+        "worker_b": {
+          "elapsed_ms": null,
+          "error_summary": null,
+          "exit_code": 0,
+          "observation": {
+            "inspection": {
+              "bbox_mm": {
+                "max_mm": [
+                  50.0,
+                  50.0,
+                  15.0
+                ],
+                "min_mm": [
+                  -50.0,
+                  -50.0,
+                  0.0
+                ],
+                "size_mm": [
+                  100.0,
+                  100.0,
+                  15.0
+                ]
+              },
+              "bosses": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    0.0,
+                    0.0,
+                    7.5
+                  ],
+                  "diameter_mm": 100.0,
+                  "face_count": 1,
+                  "length_mm": 15.0,
+                  "radius_mm": 50.0
+                }
+              ],
+              "centroid_mm": [
+                0.0,
+                -0.0,
+                7.5
+              ],
+              "chamfer_candidates": [],
+              "cones": [],
+              "edge_count": 42,
+              "face_count": 9,
+              "fillet_arcs": [],
+              "holes": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    -40.0,
+                    0.0,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    -20.0,
+                    -34.64102,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    -20.0,
+                    34.64102,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    20.0,
+                    -34.64102,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    20.0,
+                    34.64102,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axial_max_mm": 15.0,
+                  "axial_min_mm": 0.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_mm": [
+                    40.0,
+                    0.0,
+                    7.5
+                  ],
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "hole_kind": "through",
+                  "is_stepped_member": false,
+                  "radius_mm": 4.0
+                }
+              ],
+              "is_closed": true,
+              "limitations": [],
+              "shell_count": 1,
+              "solid_count": 1,
+              "spheres": [],
+              "surface_area_mm2": 22079.113169,
+              "surface_type_counts": {
+                "bspline": 0,
+                "cone": 0,
+                "cylinder": 7,
+                "other": 0,
+                "plane": 2,
+                "sphere": 0,
+                "torus": 0
+              },
+              "topology_valid": true,
+              "vertex_count": 84,
+              "volume_mm3": 113285.831088
+            },
+            "supplement": {
+              "all_shells_closed": true,
+              "exact_bbox_max_mm": [
+                50.0,
+                50.0,
+                15.0
+              ],
+              "exact_bbox_min_mm": [
+                -50.0,
+                -50.0,
+                0.0
+              ],
+              "external_bottom_cap_z_mm": 0.0,
+              "external_cap_planes": [
+                {
+                  "area_mm2": 7552.388739229864,
+                  "face_count": 1,
+                  "is_external_cap": true,
+                  "normal_z_sign": -1,
+                  "z_mm": 0.0
+                },
+                {
+                  "area_mm2": 7552.388739229864,
+                  "face_count": 1,
+                  "is_external_cap": true,
+                  "normal_z_sign": 1,
+                  "z_mm": 15.0
+                }
+              ],
+              "external_cap_thickness_mm": 15.0,
+              "external_top_cap_z_mm": 15.0,
+              "free_face_count": 0,
+              "free_shell_count": 0,
+              "free_shells_closed": true,
+              "interior_z_planes": [],
+              "non_z_cylindrical_face_count": 0,
+              "outer_cylinders": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    0.0,
+                    0.0
+                  ],
+                  "continuous_cap_to_cap": true,
+                  "diameter_mm": 100.0,
+                  "expected_full_lateral_area_mm2": 4712.38898038469,
+                  "face_count": 1,
+                  "has_inner_cutout": false,
+                  "is_full_360": true,
+                  "lateral_area_mm2": 4712.388980385002,
+                  "matches_external_caps": true,
+                  "radius_mm": 50.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                }
+              ],
+              "raw_holes": [
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    -20.0,
+                    -34.64101615137
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    -40.0,
+                    4.898587196589e-15
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    20.0,
+                    -34.64101615137
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    40.0,
+                    0.0
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    -20.0,
+                    34.641016151378
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                },
+                {
+                  "angular_coverage_deg": 360.0,
+                  "axis": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "center_xy_mm": [
+                    20.0,
+                    34.641016151378
+                  ],
+                  "continuous_axial_wall": true,
+                  "depth_mm": 15.0,
+                  "diameter_mm": 8.0,
+                  "face_count": 1,
+                  "is_full_360": true,
+                  "kind": "through",
+                  "opening": null,
+                  "radius_mm": 4.0,
+                  "z_max_mm": 15.0,
+                  "z_min_mm": 0.0
+                }
+              ],
+              "solid_shell_count": 1,
+              "solid_shells_closed": true,
+              "unique_edge_count": 21
+            }
+          },
+          "observed_hole_count": 6,
+          "observed_solid_count": 1,
+          "observed_step_sha256": "adfe064d2de61007c18214631d4ec5cded466cd9f13b92cac0e0925f6ea24881",
+          "ran": true,
+          "runtime_versions": {
+            "brep-witness-bench": "0.3.0",
+            "cadquery-ocp": "8.0.1.2.0"
+          },
+          "status": "ok",
+          "stderr_sha256": null,
+          "timed_out": false,
+          "worker": "worker_b_brep_ocp"
+        }
+      }
+    }
+  ],
+  "schema_version": "0.1",
+  "timing_ms": null,
+  "tool_version": "0.3.1",
+  "verdict": "FAIL"
+}
