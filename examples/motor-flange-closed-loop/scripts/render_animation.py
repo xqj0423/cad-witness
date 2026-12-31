@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import build123d as bd
@@ -45,27 +47,45 @@ GREEN_SOFT = "#DCFCE7"
 
 
 def _load_font(size: int, *, bold: bool = False, mono: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates: list[str]
+    win_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
     if mono and bold:
         candidates = [
-            r"C:\Windows\Fonts\consolab.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+            win_fonts / "consolab.ttf",
+            Path("/System/Library/Fonts/Supplemental/Courier New Bold.ttf"),
+            Path("/Library/Fonts/Courier New Bold.ttf"),
+            Path("/System/Library/Fonts/Menlo.ttc"),
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"),
+            Path("/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"),
+            Path("/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf"),
         ]
     elif bold:
         candidates = [
-            r"C:\Windows\Fonts\segoeuib.ttf",
-            r"C:\Windows\Fonts\arialbd.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            win_fonts / "segoeuib.ttf",
+            win_fonts / "arialbd.ttf",
+            Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+            Path("/Library/Fonts/Arial Bold.ttf"),
+            Path("/System/Library/Fonts/Helvetica.ttc"),
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+            Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+            Path("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"),
         ]
     else:
         candidates = [
-            r"C:\Windows\Fonts\segoeui.ttf",
-            r"C:\Windows\Fonts\arial.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            win_fonts / "segoeui.ttf",
+            win_fonts / "arial.ttf",
+            Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+            Path("/Library/Fonts/Arial.ttf"),
+            Path("/System/Library/Fonts/Helvetica.ttc"),
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+            Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
+            Path("/usr/share/fonts/TTF/DejaVuSans.ttf"),
         ]
     for path in candidates:
-        if Path(path).exists():
-            return ImageFont.truetype(path, size=size)
+        if path.exists():
+            return ImageFont.truetype(str(path), size=size)
+    sys.stderr.write(
+        f"Warning: no TrueType font found (bold={bold}, mono={mono}); falling back to Pillow default font.\n"
+    )
     return ImageFont.load_default()
 
 

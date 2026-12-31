@@ -68,6 +68,16 @@ coverage/
 tmp/
 temp/
 artifacts/
+!examples/motor-flange-closed-loop/artifacts/
+examples/motor-flange-closed-loop/artifacts/*
+!examples/motor-flange-closed-loop/artifacts/01_flange_defective.step
+!examples/motor-flange-closed-loop/artifacts/02_flange_fixed.step
+!examples/motor-flange-closed-loop/artifacts/01_report_defective.json
+!examples/motor-flange-closed-loop/artifacts/02_report_fixed.json
+!examples/motor-flange-closed-loop/artifacts/batch_manifest.json
+!examples/motor-flange-closed-loop/artifacts/03_report_batch.json
+!examples/motor-flange-closed-loop/artifacts/comparison_isometric.png
+!examples/motor-flange-closed-loop/artifacts/comparison_overview.png
 .DS_Store
 Thumbs.db
 
