@@ -253,8 +253,11 @@ def test_output_atomic_cleanup_preserves_prior_report(tmp_path, monkeypatch, cap
         raise PermissionError("injected failure")
 
     monkeypatch.setattr(cli.os, "replace", reject_replace)
-    assert main(["verify", "missing.step", "--spec", str(spec), "--output", str(target)]) == 4
-    assert "PermissionError" in capsys.readouterr().err
+    assert main(["verify", "missing.step", "--spec", str(spec), "--output", str(target)]) == 2
+    capture = capsys.readouterr()
+    report = json.loads(capture.out)
+    assert report["errors"][0]["code"] == "OUTPUT_WRITE_ERROR"
+    assert "Cannot write --output report" in capture.err
     assert _sha(target) == before
     assert sorted(tmp_path.iterdir()) == [target]
 
@@ -447,6 +450,38 @@ def test_invalid_batch_with_output_preserves_machine_readable_error(tmp_path, ca
     assert main(["verify", "--batch", str(manifest), "--output", str(out)]) == 2
     assert json.loads(capsys.readouterr().out) == json.loads(out.read_bytes())
     assert json.loads(out.read_bytes())["errors"][0]["code"] == "INVALID_BATCH_MANIFEST"
+
+
+@pytest.mark.parametrize("batch", [False, True])
+@pytest.mark.parametrize("destination", ["directory", "blocked_parent"])
+def test_unwritable_output_is_input_error(valid_case, tmp_path, capsys, batch, destination):
+    step, spec = valid_case
+    if destination == "directory":
+        output = tmp_path / "report.json"
+        output.mkdir()
+    else:
+        occupied = tmp_path / "occupied"
+        occupied.write_bytes(b"keep this file")
+        output = occupied / "report.json"
+    args = [str(step), "--spec", str(spec)]
+    if batch:
+        manifest = tmp_path / "batch.json"
+        manifest.write_text(json.dumps([{"step": str(step), "spec": str(spec)}]), encoding="utf-8")
+        args = ["--batch", str(manifest)]
+    before = sorted(tmp_path.iterdir())
+
+    assert main(["verify", *args, "--output", str(output), "--json"]) == 2
+    capture = capsys.readouterr()
+    report = json.loads(capture.out)
+    assert (report["verdict"], report["exit_code"], report["errors"][0]["code"]) == (
+        "INPUT_ERROR", 2, "OUTPUT_WRITE_ERROR",
+    )
+    assert "Traceback" not in capture.err
+    assert sorted(tmp_path.iterdir()) == before
+    if destination == "directory":
+        assert output.is_dir() and not list(output.iterdir())
+    else:
+        assert occupied.read_bytes() == b"keep this file"
 
 
 def test_bad_yaml_key_emits_input_error(tmp_path, capsys):

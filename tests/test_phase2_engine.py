@@ -30,11 +30,11 @@ import sys
 
 from OCP.BRep import BRep_Builder
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
-from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_Transform
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
 from OCP.Geom import Geom_BezierSurface
 from OCP.GeomConvert import GeomConvert
-from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Vec
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf, gp_Vec
 from OCP.Interface import Interface_Static
 from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 from OCP.TopAbs import TopAbs_FACE
@@ -125,6 +125,10 @@ if variant in {"open_shell", "free_face", "two_solids"}:
                  else BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(0, 0, t + 5), gp_Dir(0, 0, 1)), 0, 4, 0, 4).Shape())
         builder.Add(compound, extra)
         shape = compound
+if "translation" in params:
+    transform = gp_Trsf()
+    transform.SetTranslation(gp_Vec(*params["translation"]))
+    shape = BRepBuilderAPI_Transform(shape, transform, True).Shape()
 writer = STEPControl_Writer()
 Interface_Static.SetCVal_s("write.step.unit", "MM")
 if params.get("ap242"):

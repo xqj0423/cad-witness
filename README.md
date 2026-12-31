@@ -1,4 +1,4 @@
-# CAD Witness v0.2.0
+# CAD Witness v0.2.1
 
 CAD Witness verifies a delivered STEP model against an engineering specification. It runs offline after installation and produces a JSON report with measured evidence, a verdict, and SHA-256 bindings to the two inputs.
 
@@ -59,8 +59,8 @@ Use [the example batch manifest](examples/batch.json). Its `step` and `spec` pat
 
 Exit codes are `0` for `PASS`, `1` for `FAIL`, `2` for `INPUT_ERROR`, `3` for `UNSUPPORTED`, and `4` for `INTERNAL_ERROR`. Use the per-part reports to identify the cause of a nonzero batch exit.
 
-## v0.2 validation
+## v0.2.1 validation
 
-The v0.2 audit matched expected results for 224/224 public frozen cases, 21/21 adversarial cases, and 6/6 SolidWorks-exported STEP fixtures. The full test suite passed all 562 tests. The 56 held-out cases were not rerun for v0.2.
+The v0.2.1 audit matched all 52 input robustness cases and all 224 public frozen cases. The full Windows suite passed 567 tests. Counterbore plates exported by build123d and OCP returned the expected verdicts for both nominal and oversize parts. The 56 held-out cases were not rerun.
 
 See the [release notes](RELEASE_NOTES.md) for the validation breakdown and the [changelog](CHANGELOG.md) for changes by version. See the [third-party notices](THIRD-PARTY-NOTICES) for dependencies and calibration credits, and the [license](LICENSE) for the CAD Witness software.
