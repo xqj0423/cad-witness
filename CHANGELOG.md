@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Report file write failures now return `INPUT_ERROR` (exit 2) with `OUTPUT_WRITE_ERROR`.
+- Fixed a numerical probe failure that could mark a counterbore plate far from the STEP origin as unsupported. Verification still compares measurements in STEP coordinates.
+
 ## 0.2.0
 
 - Added verification for counterbores and countersinks along ±Z with a coaxial through pilot.
