@@ -1,0 +1,110 @@
+name: CAD Witness STEP verification
+description: Verify a STEP model or a batch against engineering specifications on Windows.
+inputs:
+  spec-path:
+    description: JSON or YAML spec path for single-part verification.
+  step-path:
+    description: STEP file path for single-part verification.
+  manifest-path:
+    description: JSON manifest path for batch verification.
+  fail-on-fail:
+    description: Fail the job when a part fails verification.
+    default: 'true'
+  fail-on-unsupported:
+    description: Fail the job when a part is unsupported.
+    default: 'true'
+  upload-report:
+    description: Upload the JSON report as a workflow artifact.
+    default: 'true'
+  artifact-name:
+    description: Artifact name, unique among report uploads in the workflow run.
+    default: cad-witness-report
+  python-version:
+    description: Python version to install. The default matches repository CI.
+    default: '3.12'
+outputs:
+  exit-code:
+    description: Original CAD Witness or Action input-validation exit code.
+    value: ${{ steps.verify.outputs.exit-code || steps.install.outputs.exit-code || steps.platform.outputs.exit-code }}
+  verdict:
+    description: Verification verdict or error classification.
+    value: ${{ steps.verify.outputs.verdict || steps.install.outputs.verdict || steps.platform.outputs.verdict }}
+  report-path:
+    description: Absolute path to the JSON report on the runner, or empty if none was written.
+    value: ${{ steps.verify.outputs.report-path }}
+runs:
+  using: composite
+  steps:
+    - name: Reject unsupported runner OS
+      id: platform
+      if: ${{ runner.os != 'Windows' }}
+      shell: sh
+      run: |
+        printf '%s\n' 'exit-code=2' 'verdict=INPUT_ERROR' >> "$GITHUB_OUTPUT"
+        printf '%s\n' 'CAD Witness exit code: 2' >> "$GITHUB_STEP_SUMMARY"
+        echo '::error::CAD Witness is verified only on windows-latest. Non-Windows runners are unverified.'
+        exit 2
+
+    # setup-python hashes dependency files inside the caller workspace. A remote
+    # uses: invocation downloads the Action source outside that workspace.
+    - name: Stage pip cache key
+      id: cache-key
+      shell: pwsh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        $file = ".cad-witness-cache-$([guid]::NewGuid()).txt"
+        Copy-Item -LiteralPath (Join-Path $env:ACTION_PATH 'requirements.lock.txt') `
+          -Destination (Join-Path $env:GITHUB_WORKSPACE $file)
+        "path=$file" >> $env:GITHUB_OUTPUT
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: pip
+        cache-dependency-path: ${{ steps.cache-key.outputs.path }}
+
+    - name: Remove pip cache key file
+      if: ${{ !cancelled() && steps.cache-key.outputs.path != '' }}
+      shell: pwsh
+      env:
+        CACHE_KEY_FILE: ${{ steps.cache-key.outputs.path }}
+      run: Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $env:CACHE_KEY_FILE)
+
+    - name: Validate inputs and install CAD Witness
+      id: install
+      shell: pwsh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WITNESS_SPEC: ${{ inputs.spec-path }}
+        WITNESS_STEP: ${{ inputs.step-path }}
+        WITNESS_MANIFEST: ${{ inputs.manifest-path }}
+        WITNESS_FAIL_ON_FAIL: ${{ inputs.fail-on-fail }}
+        WITNESS_FAIL_ON_UNSUPPORTED: ${{ inputs.fail-on-unsupported }}
+        WITNESS_UPLOAD_REPORT: ${{ inputs.upload-report }}
+      run: python (Join-Path $env:ACTION_PATH '.github/action/verify.py') --install
+
+    - name: Verify STEP geometry
+      id: verify
+      shell: pwsh
+      working-directory: ${{ github.workspace }}
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WITNESS_PYTHON: ${{ steps.install.outputs.python-path }}
+        WITNESS_SPEC: ${{ inputs.spec-path }}
+        WITNESS_STEP: ${{ inputs.step-path }}
+        WITNESS_MANIFEST: ${{ inputs.manifest-path }}
+        WITNESS_FAIL_ON_FAIL: ${{ inputs.fail-on-fail }}
+        WITNESS_FAIL_ON_UNSUPPORTED: ${{ inputs.fail-on-unsupported }}
+        WITNESS_UPLOAD_REPORT: ${{ inputs.upload-report }}
+        PYTHONUTF8: '1'
+      run: |
+        & $env:WITNESS_PYTHON (Join-Path $env:ACTION_PATH '.github/action/verify.py')
+
+    - name: Upload verification report
+      if: ${{ !cancelled() && inputs.upload-report == 'true' && steps.verify.outputs.report-path != '' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.verify.outputs.report-path }}
+        if-no-files-found: error

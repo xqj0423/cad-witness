@@ -1,0 +1,109 @@
+name: CAD Witness Action self-test
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  action-selftest:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare demo files with spaces and Chinese characters
+        run: |
+          $folder = 'demo/验收 样件'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item -LiteralPath 'demo/counterbore/plate_4x_counterbore.spec.json' -Destination "$folder/规格 文件.json"
+          Copy-Item -LiteralPath 'demo/counterbore/plate_cb10_depth5.step' -Destination "$folder/合格 零件.step"
+
+      - name: Verify a conforming demo part
+        id: conforming
+        continue-on-error: true
+        uses: ./
+        with:
+          spec-path: demo/验收 样件/规格 文件.json
+          step-path: demo/验收 样件/合格 零件.step
+          upload-report: 'false'
+
+      - name: Reject a nonconforming demo part by default
+        id: nonconforming
+        continue-on-error: true
+        uses: ./
+        with:
+          spec-path: demo/counterbore/plate_4x_counterbore.spec.json
+          step-path: demo/counterbore/plate_cb11_depth5.step
+          artifact-name: cad-witness-selftest-default-fail
+
+      - name: Reject a missing STEP file
+        id: missing
+        continue-on-error: true
+        uses: ./
+        with:
+          spec-path: demo/counterbore/plate_4x_counterbore.spec.json
+          step-path: demo/counterbore/does-not-exist.step
+          upload-report: 'false'
+
+      - name: Allow a nonconforming demo part and upload its report
+        id: allowed
+        continue-on-error: true
+        uses: ./
+        with:
+          spec-path: demo/counterbore/plate_4x_counterbore.spec.json
+          step-path: demo/counterbore/plate_cb11_depth5.step
+          fail-on-fail: 'false'
+          artifact-name: cad-witness-selftest-allowed-fail
+
+      - name: Assert Action outcomes and outputs
+        env:
+          RESULTS: ${{ toJSON(steps) }}
+        run: |
+          $results = $env:RESULTS | ConvertFrom-Json -AsHashtable
+          $expectations = @{
+            conforming    = @{ outcome = 'success'; code = '0'; verdict = 'PASS' }
+            nonconforming = @{ outcome = 'failure'; code = '1'; verdict = 'FAIL' }
+            missing       = @{ outcome = 'failure'; code = '2'; verdict = 'INPUT_ERROR' }
+            allowed       = @{ outcome = 'success'; code = '1'; verdict = 'FAIL' }
+          }
+          foreach ($key in $expectations.Keys) {
+            $actual = $results[$key]
+            $expected = $expectations[$key]
+            if ($actual.outcome -cne $expected.outcome -or
+                $actual.outputs.'exit-code' -cne $expected.code -or
+                $actual.outputs.verdict -cne $expected.verdict) {
+              throw "Unexpected result for ${key}: $($actual | ConvertTo-Json -Compress -Depth 5)"
+            }
+            $report = $actual.outputs.'report-path'
+            if (-not $report -or -not (Test-Path -LiteralPath $report -PathType Leaf)) {
+              throw "Missing report for $key"
+            }
+            $json = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+            if ($json.exit_code -ne [int]$expected.code -or $json.verdict -cne $expected.verdict) {
+              throw "Unexpected report contents for $key"
+            }
+            Write-Host "$key matched: $($expected.outcome), exit $($expected.code), $($expected.verdict)"
+          }
+
+      - name: Download the allowed-failure artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cad-witness-selftest-allowed-fail
+          path: ${{ runner.temp }}/cad-witness-selftest-download
+
+      - name: Assert the uploaded report matches the Action output
+        env:
+          ORIGINAL_REPORT: ${{ steps.allowed.outputs.report-path }}
+        run: |
+          $download = Join-Path $env:RUNNER_TEMP 'cad-witness-selftest-download/report.json'
+          if ((Get-FileHash -LiteralPath $download).Hash -cne (Get-FileHash -LiteralPath $env:ORIGINAL_REPORT).Hash) {
+            throw 'The downloaded report differs from the Action output.'
+          }

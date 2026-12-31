@@ -59,6 +59,60 @@ Use [the example batch manifest](examples/batch.json). Its `step` and `spec` pat
 
 Exit codes are `0` for `PASS`, `1` for `FAIL`, `2` for `INPUT_ERROR`, `3` for `UNSUPPORTED`, and `4` for `INTERNAL_ERROR`. Use the per-part reports to identify the cause of a nonzero batch exit.
 
+## GitHub Action
+
+Use the Action on `windows-latest`. It rejects non-Windows runners with exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
+
+```yaml
+name: Verify delivered STEP
+on: [pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: xqj0423/cad-witness@main
+        with:
+          spec-path: demo/counterbore/plate_4x_counterbore.spec.json
+          step-path: demo/counterbore/plate_cb10_depth5.step
+```
+
+Replace the demo paths with files in your checked-out repository. Relative paths are resolved from the workflow workspace. For batch verification, supply only `manifest-path`. Paths inside the manifest are relative to the manifest directory. After an Action release is available, pin the `uses` reference to its release tag.
+
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `spec-path` | Empty | JSON or YAML specification for single-part verification. |
+| `step-path` | Empty | STEP file for single-part verification. |
+| `manifest-path` | Empty | JSON batch manifest. Supply this alone or use both single-part inputs. |
+| `fail-on-fail` | `true` | Set to `false` to allow a geometry mismatch without failing the job. |
+| `fail-on-unsupported` | `true` | Set to `false` to allow an unsupported result without failing the job. |
+| `upload-report` | `true` | Upload the JSON report if one was written, including after a failed verification. |
+| `artifact-name` | `cad-witness-report` | Choose a distinct name for each report upload in the workflow run. |
+| `python-version` | `3.12` | Python version for the Action. The default matches repository CI. |
+
+| Output | Meaning |
+| --- | --- |
+| `exit-code` | Original CLI or Action validation exit code. An opt-out preserves this value. |
+| `verdict` | `PASS`, `FAIL`, `INPUT_ERROR`, `UNSUPPORTED`, `INTERNAL_ERROR`, or `UNKNOWN`. |
+| `report-path` | Absolute path to the JSON report under the runner's temporary directory, empty if no report was written. |
+
+| Exit code | Verdict | Job result |
+| --- | --- | --- |
+| `0` | `PASS` | Succeeds. |
+| `1` | `FAIL` | Fails by default. Set `fail-on-fail: 'false'` to allow it. |
+| `2` | `INPUT_ERROR` | Always fails. |
+| `3` | `UNSUPPORTED` | Fails by default because unsupported geometry has not been verified. Set `fail-on-unsupported: 'false'` to allow it. |
+| `4` | `INTERNAL_ERROR` | Always fails. |
+| Other | `UNKNOWN` | Always fails. |
+
+The job summary shows the verdict and the total and failed findings across all reported parts. Findings are measurement, hole and extra-hole entries. If the report cannot be read, the summary shows the exit code alone.
+
 ## v0.2.1 validation
 
 The v0.2.1 audit matched all 52 input robustness cases and all 224 public frozen cases. The full Windows suite passed 567 tests. Counterbore plates exported by build123d and OCP returned the expected verdicts for both nominal and oversize parts. The 56 held-out cases were not rerun.
