@@ -72,7 +72,7 @@ runs:
       shell: pwsh
       env:
         CACHE_KEY_FILE: ${{ steps.cache-key.outputs.path }}
-      run: Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $env:CACHE_KEY_FILE)
+      run: Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $env:CACHE_KEY_FILE) -Force
 
     - name: Validate inputs and install CAD Witness
       id: install
