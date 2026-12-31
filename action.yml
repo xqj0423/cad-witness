@@ -1,5 +1,5 @@
 name: CAD Witness STEP verification
-description: Verify a STEP model or a batch against engineering specifications on Windows.
+description: Verify STEP geometry against engineering specifications on Windows and Linux.
 branding:
   icon: check-circle
   color: blue
@@ -40,12 +40,12 @@ runs:
   steps:
     - name: Reject unsupported runner OS
       id: platform
-      if: ${{ runner.os != 'Windows' }}
+      if: ${{ runner.os != 'Windows' && runner.os != 'Linux' }}
       shell: sh
       run: |
         printf '%s\n' 'exit-code=2' 'verdict=INPUT_ERROR' >> "$GITHUB_OUTPUT"
         printf '%s\n' 'CAD Witness exit code: 2' >> "$GITHUB_STEP_SUMMARY"
-        echo '::error::CAD Witness is verified only on windows-latest. Non-Windows runners are unverified.'
+        echo '::error::CAD Witness supports Windows and Linux runners.'
         exit 2
 
     # setup-python hashes dependency files inside the caller workspace. A remote
@@ -72,7 +72,7 @@ runs:
       shell: pwsh
       env:
         CACHE_KEY_FILE: ${{ steps.cache-key.outputs.path }}
-      run: Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $env:CACHE_KEY_FILE)
+      run: Remove-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $env:CACHE_KEY_FILE) -Force
 
     - name: Validate inputs and install CAD Witness
       id: install

@@ -22,7 +22,7 @@ _REPORT_VALIDATOR = Draft202012Validator(json.loads(
 
 
 def _run_cli(*args):
-    exe = Path(sys.executable).with_name("cad-witness.exe")
+    exe = Path(sys.executable).with_name("cad-witness.exe" if sys.platform == "win32" else "cad-witness")
     result = subprocess.run(
         [str(exe), "verify", *map(str, args), "--json", "--deterministic"],
         capture_output=True, text=True, encoding="utf-8", timeout=90,

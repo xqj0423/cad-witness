@@ -16,18 +16,28 @@ A `PASS` applies only to the specified local geometry checks and tolerances. Ove
 
 Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses. CAD Witness makes no claim of independent geometry kernels, SolidWorks compatibility, or native SolidWorks editability.
 
-## Install from source on Windows
+## Install
 
-Use a CAD Witness source tree containing `pyproject.toml`, `src/`, `LICENSE`, `docs/design-v0.1.md`, `requirements.lock.txt`, and the `examples/` directory shown below. The recorded Windows setup uses uv and Python 3.12.16. Package metadata requires Python 3.12 or later. Installation needs access to the pinned distributions.
+After v0.3.1 is published to PyPI, install it in a Python 3.12+ environment:
 
-Open PowerShell at the source root and run these commands in a fresh environment.
+```sh
+pip install cad-witness
+```
 
-~~~powershell
-uv venv --python 3.12.16 .venv
-uv pip sync --python .venv/Scripts/python.exe requirements.lock.txt
-uv pip install --python .venv/Scripts/python.exe --no-deps -e .
-uv pip check --python .venv/Scripts/python.exe
+### Install from source
+
+Use a CAD Witness source tree containing `pyproject.toml`, `src/`, `LICENSE`, `docs/design-v0.1.md`, `requirements.lock.txt`, and the `examples/` directory shown below. The CI matrix uses Python 3.12. Installation needs access to the pinned distributions.
+
+At the source root, create a fresh environment with uv and install using the lock file.
+
+~~~sh
+uv venv --python 3.12 .venv
+uv pip sync requirements.lock.txt
+uv pip install --no-deps -e .
+uv pip check
 ~~~
+
+For the examples, activate the environment with `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell.
 
 ## Verify the examples
 
@@ -37,31 +47,31 @@ Both examples are expected to return `PASS` with exit code `0` when run against 
 
 Ø100 × 15 mm with six Ø9 mm through holes on a Ø75 mm pitch circle.
 
-~~~powershell
-& ./.venv/Scripts/cad-witness.exe verify examples/flange_100x15_6h/flange_100x15_6h.step --spec examples/flange_100x15_6h/flange_100x15_6h.spec.json --json --deterministic
+~~~sh
+cad-witness verify examples/flange_100x15_6h/flange_100x15_6h.step --spec examples/flange_100x15_6h/flange_100x15_6h.spec.json --json --deterministic
 ~~~
 
 ### Rectangular plate
 
 80 × 60 × 12 mm with a through hole and a flat-bottom blind hole.
 
-~~~powershell
-& ./.venv/Scripts/cad-witness.exe verify examples/plate_80x60x12_mixed/plate_80x60x12_mixed.step --spec examples/plate_80x60x12_mixed/plate_80x60x12_mixed.spec.json --json --deterministic
+~~~sh
+cad-witness verify examples/plate_80x60x12_mixed/plate_80x60x12_mixed.step --spec examples/plate_80x60x12_mixed/plate_80x60x12_mixed.spec.json --json --deterministic
 ~~~
 
 ### Verify both parts in one batch
 
 Use [the example batch manifest](examples/batch.json). Its `step` and `spec` paths are relative to the manifest directory. Batch mode reuses the isolated workers within the invocation and is recommended when several parts are ready to verify together.
 
-~~~powershell
-& ./.venv/Scripts/cad-witness.exe verify --batch examples/batch.json --json --deterministic
+~~~sh
+cad-witness verify --batch examples/batch.json --json --deterministic
 ~~~
 
 Exit codes are `0` for `PASS`, `1` for `FAIL`, `2` for `INPUT_ERROR`, `3` for `UNSUPPORTED`, and `4` for `INTERNAL_ERROR`. Use the per-part reports to identify the cause of a nonzero batch exit.
 
 ## GitHub Action
 
-Use the Action on `windows-latest`. It rejects non-Windows runners with exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
+Use the v0.3.1 Action on Windows and Linux runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
 
 ```yaml
 name: Verify delivered STEP
@@ -72,12 +82,12 @@ permissions:
 
 jobs:
   verify:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: xqj0423/cad-witness@v0.3.0
+      - uses: xqj0423/cad-witness@v0.3.1
         with:
           spec-path: demo/counterbore/plate_4x_counterbore.spec.json
           step-path: demo/counterbore/plate_cb10_depth5.step
@@ -113,8 +123,8 @@ Replace the demo paths with files in your checked-out repository. Relative paths
 
 The job summary shows the verdict and the total and failed findings across all reported parts. Findings are measurement, hole and extra-hole entries. If the report cannot be read, the summary shows the exit code alone.
 
-## v0.3.0 validation
+## v0.3.1 validation
 
-The full Windows suite passed 607 tests. The GitHub Action self-test checked a conforming STEP file under a path with spaces and Chinese characters, a nonconforming STEP file, a missing STEP file, and report upload when a mismatch was allowed. The 56 held-out cases were not rerun.
+CI runs the full suite (609 collected tests) and four GitHub Action self-tests on each supported runner. The self-tests cover a conforming STEP file under a path with spaces and Chinese characters, a nonconforming file, a missing input, and report upload when a mismatch is allowed. The 56 held-out cases were not rerun.
 
 See the [release notes](RELEASE_NOTES.md) for the validation breakdown and the [changelog](CHANGELOG.md) for changes by version. See the [third-party notices](THIRD-PARTY-NOTICES) for dependencies and calibration credits, and the [license](LICENSE) for the CAD Witness software.

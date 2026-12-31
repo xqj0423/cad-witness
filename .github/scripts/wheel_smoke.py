@@ -88,7 +88,8 @@ def inspect_wheel(wheel: Path, project: Path) -> None:
         assert metadata["Name"] == config["name"] == NAME
         assert metadata["Version"] == version
         assert metadata["Requires-Python"] == config["requires-python"] == ">=3.12"
-        assert metadata["License-Expression"] == "Apache-2.0"
+        assert set(metadata.get_all("Classifier")) == set(config["classifiers"])
+        assert "License :: OSI Approved :: Apache Software License" in metadata.get_all("Classifier")
         assert set(metadata.get_all("License-File")) == {"LICENSE", "THIRD-PARTY-NOTICES"}
         dependencies = [req for req in metadata.get_all("Requires-Dist") if ";" not in req]
         assert sorted(map(requirement_key, dependencies)) == sorted(map(requirement_key, config["dependencies"]))

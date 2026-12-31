@@ -65,7 +65,8 @@ def test_real_partial_root_transfer_reports_one_of_two_roots_and_unsupported(tmp
     specification["part_id"] = "PARTIAL-ROOT-PROBE"
     specification["dimensions"].update(length_x_mm=10, width_y_mm=10, thickness_mm=10)
     spec.write_text(json.dumps(specification), encoding="utf-8")
-    command = [str(Path(sys.executable).with_name("cad-witness.exe")), "verify", str(partial),
+    entrypoint = Path(sys.executable).with_name("cad-witness.exe" if sys.platform == "win32" else "cad-witness")
+    command = [str(entrypoint), "verify", str(partial),
                "--spec", str(spec), "--deterministic", "--json"]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=90)
     assert result.returncode == 3, result.stderr

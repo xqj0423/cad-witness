@@ -7,8 +7,18 @@ name = "cad-witness"
 dynamic = ["version"]
 description = "Independent STEP geometric verification engine for AI CAD workflows."
 readme = "README.md"
-license = "Apache-2.0"
 license-files = ["LICENSE", "THIRD-PARTY-NOTICES"]
+authors = [{name = "xqj0423"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+]
 requires-python = ">=3.12"
 dependencies = [
     "cadparts-witness==0.3.0",
@@ -19,6 +29,11 @@ dependencies = [
     "numpy>=2.0,<3.0",
     "scipy>=1.11.0,<2.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/xqj0423/cad-witness"
+Repository = "https://github.com/xqj0423/cad-witness"
+Issues = "https://github.com/xqj0423/cad-witness/issues"
 
 [project.optional-dependencies]
 dev = [

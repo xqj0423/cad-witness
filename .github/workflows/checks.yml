@@ -10,8 +10,14 @@ permissions:
 
 jobs:
   quality-and-wheel:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      VENV_PYTHON: ${{ matrix.os == 'windows-latest' && 'Scripts/python.exe' || 'bin/python' }}
     defaults:
       run:
         shell: pwsh
@@ -54,7 +60,7 @@ jobs:
           $wheel = (Get-ChildItem (Join-Path $env:CHECK_ROOT 'dist') -File -Filter '*.whl').FullName
           $venv = Join-Path $env:CHECK_ROOT 'wheel-venv'
           uv --no-config venv --python (Get-Command python).Source $venv
-          $python = Join-Path $venv 'Scripts/python.exe'
+          $python = Join-Path $venv $env:VENV_PYTHON
           uv --no-config pip install --python $python --constraint requirements.lock.txt $wheel
           uv --no-config pip check --python $python
           Push-Location -LiteralPath $env:CHECK_ROOT
@@ -67,14 +73,15 @@ jobs:
         id: quality_tools
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          $python = Join-Path $env:CHECK_ROOT 'wheel-venv/Scripts/python.exe'
+          $python = Join-Path (Join-Path $env:CHECK_ROOT 'wheel-venv') $env:VENV_PYTHON
           uv --no-config pip install --python $python --constraint requirements.lock.txt pytest ruff
           uv --no-config pip check --python $python
       - name: Lint
         run: |
-          & (Join-Path $env:CHECK_ROOT 'wheel-venv/Scripts/ruff.exe') check src tests .github/scripts
+          $python = Join-Path (Join-Path $env:CHECK_ROOT 'wheel-venv') $env:VENV_PYTHON
+          & $python -m ruff check src tests .github
       - name: Test
         if: ${{ !cancelled() && steps.quality_tools.outcome == 'success' }}
         run: |
-          $python = Join-Path $env:CHECK_ROOT 'wheel-venv/Scripts/python.exe'
+          $python = Join-Path (Join-Path $env:CHECK_ROOT 'wheel-venv') $env:VENV_PYTHON
           & $python -m pytest -v "--basetemp=$(Join-Path $env:CHECK_ROOT 'pytest')" -o "cache_dir=$(Join-Path $env:CHECK_ROOT 'pytest-cache')"

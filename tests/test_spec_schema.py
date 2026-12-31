@@ -294,6 +294,20 @@ def test_deep_specs_return_a_structured_nesting_limit_error(suffix):
     assert exc.value.code == "SPEC_PARSE_ERROR"
 
 
+def test_deep_json_object_returns_nesting_limit_error():
+    raw = ('{"nested":' * 513 + 'null' + '}' * 513).encode()
+    with pytest.raises(SpecValidationError, match="exceeds maximum nesting depth") as exc:
+        parse_spec_bytes(raw)
+    assert exc.value.code == "SPEC_PARSE_ERROR"
+
+
+def test_json_string_delimiters_do_not_count_toward_nesting_depth():
+    spec = _valid_rect_spec()
+    spec["part_id"] = '"\\' + "[{" * 513
+    parsed = parse_spec_bytes(json.dumps(spec).encode())
+    assert parsed.part_id == spec["part_id"]
+
+
 def test_countersink_angle_tolerance_null_follows_default_and_schema_parity():
     node = _SPEC_SCHEMA["$defs"]["HoleSpec"]["properties"]["angle_tolerance_deg"]
     assert "type" not in node and "minimum" not in node and "maximum" not in node

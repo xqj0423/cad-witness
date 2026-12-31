@@ -89,7 +89,7 @@ def install(action_path: Path, runner_temp: Path) -> None:
     identity = "\0".join([str(action_path), sys.executable, sys.version])
     key = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
     environment = runner_temp / f"cad-witness-env-{key}"
-    python = environment / "Scripts" / "python.exe"
+    python = environment / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     installed = environment / "installed"
     if not (installed.is_file() and python.is_file()):
         venv.create(environment, with_pip=True)
