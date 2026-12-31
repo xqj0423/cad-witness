@@ -11,6 +11,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from ..constants import SUBPROCESS_PROTOCOL_VERSION
 from .protocol import WorkerAOutput, WorkerRequest, serve_worker, snapshot_step
@@ -48,8 +49,53 @@ def _execute(req: WorkerRequest) -> WorkerAOutput:
         )
 
 
-def _inspect(step_path: Path, digest: str, versions: dict[str, str]) -> WorkerAOutput:
+def _restore_step_coordinates(data: dict[str, Any], offset: tuple[float, float, float]) -> None:
+    dx, dy, dz = offset
+    for hole in data["holes"]:
+        hole["x"] += dx
+        hole["y"] += dy
+        hole["z"] += dz
+        hole["evidence"]["end_z"] += dz
+        for stage in hole["stages"]:
+            stage["x"] += dx
+            stage["y"] += dy
+            stage["z_min"] += dz
+            stage["z_max"] += dz
+
+    outline = data["outline"]
+    if "planes_z" in outline:
+        outline["planes_z"] = [z + dz for z in outline["planes_z"]]
+        for profile in outline["profiles"]:
+            if "vertices" in profile:
+                profile["vertices"] = [[x + dx, y + dy] for x, y in profile["vertices"]]
+            elif "center" in profile:
+                x, y = profile["center"]
+                profile["center"] = [x + dx, y + dy]
+
+
+def _extract_in_stable_coordinates(model) -> dict[str, Any]:
     from cadparts.holes import Unsupported, extract
+
+    try:
+        return extract(model)
+    except Unsupported as original:
+        # cadparts-witness 0.3.0 can lose a near-surface material probe at large
+        # coordinates. Retry the same probes on a rigid translation of the same shape.
+        if ": uncertain material at " not in str(original):
+            raise
+        dx, dy, dz = model.bounding_box().min
+        if (dx, dy, dz) == (0, 0, 0):
+            raise
+        try:
+            data = extract(model.translate((-dx, -dy, -dz)))
+        except Unsupported:
+            raise original from None
+        _restore_step_coordinates(data, (dx, dy, dz))
+        return data
+
+
+def _inspect(step_path: Path, digest: str, versions: dict[str, str]) -> WorkerAOutput:
+    from cadparts.holes import Unsupported
     from cadparts.verify import load_step
 
     provenance = {
@@ -101,7 +147,7 @@ def _inspect(step_path: Path, digest: str, versions: dict[str, str]) -> WorkerAO
     # report load_ok=True, extract_ok=False cleanly so main orchestrator can still
     # evaluate Worker B's topological/validity checks (FAIL vs UNSUPPORTED).
     try:
-        extracted = extract(model)
+        extracted = _extract_in_stable_coordinates(model)
         return WorkerAOutput(
             status="ok",
             load_ok=True,

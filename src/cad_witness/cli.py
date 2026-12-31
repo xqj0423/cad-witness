@@ -163,6 +163,21 @@ def _cli_input_error(
     return int(ExitCode.INPUT_ERROR)
 
 
+def _write_verification_output(
+    args: argparse.Namespace, output: Path | None, text: str, inputs: list[Path],
+) -> int | None:
+    if output is None:
+        return None
+    try:
+        written = _write_report_atomic(output, text, inputs)
+    except OSError:
+        return _cli_input_error(args, "OUTPUT_WRITE_ERROR", "Cannot write --output report", inputs, write_output=False)
+    if not written:
+        return _cli_input_error(args, "OUTPUT_INPUT_COLLISION", "--output aliases an input file", inputs,
+                                write_output=False)
+    return None
+
+
 def _verify_batch_member(
     step: Path, spec: Path, *, timeout: float, deterministic: bool, batch_workers: BatchWorkers,
 ) -> VerificationReport:
@@ -224,7 +239,12 @@ def _run_verify(args: argparse.Namespace) -> int:
                 write_output=safe_new_output and not _refuse_input_output(output, inputs), create_only=True,
             )
 
-    if _refuse_input_output(output, inputs):
+    try:
+        aliases_input = _refuse_input_output(output, inputs)
+    except OSError:
+        return _cli_input_error(args, "OUTPUT_WRITE_ERROR", "Cannot access --output or an input path", inputs,
+                                write_output=False)
+    if aliases_input:
         return _cli_input_error(args, "OUTPUT_INPUT_COLLISION", "--output aliases an input file", inputs,
                                 write_output=False)
     try:
@@ -256,9 +276,9 @@ def _run_verify(args: argparse.Namespace) -> int:
             timing_ms=None if args.deterministic else round((time.perf_counter() - t0) * 1000.0, 2),
         )
         json_text = serialize_report_json(batch_report, spec_bindings=[r.spec_binding for r in reports])
-        if output is not None and not _write_report_atomic(output, json_text, inputs):
-            return _cli_input_error(args, "OUTPUT_INPUT_COLLISION", "--output aliases an input file", inputs,
-                                    write_output=False)
+        output_error = _write_verification_output(args, output, json_text, inputs)
+        if output_error is not None:
+            return output_error
         if args.json or (args.output and verdict == Verdict.INPUT_ERROR):
             _write_json_stdout(json_text)
         else:
@@ -281,9 +301,9 @@ def _run_verify(args: argparse.Namespace) -> int:
         worker_timeout_s=timeout,
     )
     json_text = serialize_report_json(report, spec_binding=report.spec_binding)
-    if output is not None and not _write_report_atomic(output, json_text, inputs):
-        return _cli_input_error(args, "OUTPUT_INPUT_COLLISION", "--output aliases an input file", inputs,
-                                write_output=False)
+    output_error = _write_verification_output(args, output, json_text, inputs)
+    if output_error is not None:
+        return output_error
     if args.json or (args.output and report.verdict == Verdict.INPUT_ERROR):
         _write_json_stdout(json_text)
     else:

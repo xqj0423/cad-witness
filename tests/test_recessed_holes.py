@@ -128,6 +128,30 @@ def test_unmatched_recess_is_unsupported(tmp_path, workers, recessed_step, struc
     assert not report.checks.hole_diameters.holes
 
 
+def test_far_translated_counterbore_uses_step_coordinates(tmp_path, workers):
+    step, spec = tmp_path / "translated.step", tmp_path / "spec.json"
+    dx, dy, dz = 1_000_000, -2_000_000, 3_000_000
+    _step(step, translation=(dx, dy, dz), holes=[(20, 20, 8, None, None), (20, 20, 14, 3, "+Z")])
+    _spec(spec, [_recess("counterbore")])
+
+    wrong_datum = verify_step(step, spec, batch_workers=workers, deterministic=True)
+    assert wrong_datum.exit_code == 1, wrong_datum.summary_text
+
+    shifted = json.loads(spec.read_bytes())
+    shifted["coordinate_system"]["origin_mm"] = [dx, dy, dz]
+    shifted["dimensions"]["bbox_min_mm"] = [dx, dy, dz]
+    shifted["holes"][0].update(x_mm=dx + 20, y_mm=dy + 20)
+    spec.write_text(json.dumps(shifted), encoding="utf-8")
+    report = verify_step(step, spec, batch_workers=workers, deterministic=True)
+    assert report.exit_code == 0, report.summary_text
+    result = json.loads(serialize_report_json(report, spec_binding=report.spec_binding))
+    observation = result["worker_diagnostics"]["worker_a"]["observation"]
+    assert observation["outline"]["planes_z"] == [dz, dz + 10]
+    assert observation["holes"][0]["stages"][0]["z_max"] == dz + 10
+    assert observation["holes"][0]["evidence"]["end_z"] == dz
+    assert result["checks"]["hole_positions"]["holes"][0]["actual_xy_mm"] == [dx + 20, dy + 20]
+
+
 @pytest.mark.parametrize("count_error", ["all_missing", "recess_missing", "recess_extra"])
 def test_recess_count_defects_fail(tmp_path, workers, recessed_step, count_error):
     kind, recess_step = recessed_step
