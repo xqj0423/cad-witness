@@ -17,9 +17,11 @@ from pydantic import (
     ConfigDict,
     Field,
     PrivateAttr,
+    SerializerFunctionWrapHandler,
     StrictBool,
     StrictInt,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -219,6 +221,15 @@ class HolePositionEvidence(BaseModel):
     evidence_source: str | None = None
     repair_hint: str | None = None
 
+    @model_serializer(mode="wrap")
+    def _omit_non_recess_defaults(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        angle_keys = ("expected_angle_deg", "actual_angle_deg", "delta_angle_deg", "angle_tolerance_deg")
+        if self.kind not in RECESSED_KINDS and all(data.get(key) is None for key in angle_keys):
+            for key in angle_keys:
+                data.pop(key, None)
+        return data
+
 
 class ExtraHoleEvidence(BaseModel):
     """Unexpected hole present in STEP but absent from spec."""
@@ -270,6 +281,20 @@ class HoleDiameterEvidence(BaseModel):
     merged_face_count: StrictInt | None = None
     evidence_source: str | None = None
     repair_hint: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_non_recess_defaults(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        outer_keys = (
+            "expected_outer_diameter_mm",
+            "actual_outer_diameter_mm",
+            "delta_outer_diameter_mm",
+            "outer_diameter_tolerance_mm",
+        )
+        if all(data.get(key) is None for key in outer_keys):
+            for key in outer_keys:
+                data.pop(key, None)
+        return data
 
 
 class HoleDiametersCheck(BaseModel):
@@ -1375,6 +1400,30 @@ def aggregate_verdict(
     return Verdict.PASS, ExitCode.PASS
 
 
+def _strip_v01_default_raw_hole_fields(report_data: dict[str, Any]) -> None:
+    """Keep pure v0.1 raw_holes free of default recessed-only keys on dict-backed observations."""
+    entries = report_data.get("reports")
+    items = entries if isinstance(entries, list) else (report_data,)
+    for entry in items:
+        if not isinstance(entry, dict):
+            continue
+        obs = (entry.get("worker_diagnostics") or {}).get("worker_b", {}).get("observation")
+        raw_holes = (obs.get("supplement") or {}).get("raw_holes") if isinstance(obs, dict) else None
+        if not isinstance(raw_holes, list):
+            continue
+        for hole in raw_holes:
+            if not isinstance(hole, dict) or hole.get("kind") in RECESSED_KINDS:
+                continue
+            if (
+                hole.get("outer_diameter_mm") is None
+                and hole.get("recess_depth_mm") is None
+                and hole.get("recess_face_count", 0) == 0
+                and hole.get("semi_angle_deg") is None
+            ):
+                for key in ("outer_diameter_mm", "recess_depth_mm", "recess_face_count", "semi_angle_deg"):
+                    hole.pop(key, None)
+
+
 def serialize_report_json(
     report: VerificationReport | BatchVerificationReport,
     *,
@@ -1384,6 +1433,7 @@ def serialize_report_json(
     """Serialize report to canonical UTF-8 JSON (deterministic byte-for-byte in deterministic mode)."""
     validate_report_strict(report, spec_binding=spec_binding, spec_bindings=spec_bindings)
     data = report.model_dump(mode="json")
+    _strip_v01_default_raw_hole_fields(data)
     type(report).model_validate(data)
     return json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
 

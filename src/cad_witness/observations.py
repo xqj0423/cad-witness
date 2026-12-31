@@ -5,7 +5,17 @@ from __future__ import annotations
 import math
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    StrictInt,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from .constants import (
     DUAL_SOURCE_CONFLICT_THRESHOLD_MM,
@@ -322,6 +332,19 @@ class RawHoleObservation(BaseModel):
     recess_face_count: Count = 0
     semi_angle_deg: float | None = Field(default=None, gt=0, lt=90)
     opening: Literal["+Z", "-Z"] | None
+
+    @model_serializer(mode="wrap")
+    def _omit_non_recess_defaults(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if self.kind not in RECESSED_KINDS and (
+            data.get("outer_diameter_mm") is None
+            and data.get("recess_depth_mm") is None
+            and data.get("recess_face_count", 0) == 0
+            and data.get("semi_angle_deg") is None
+        ):
+            for key in ("outer_diameter_mm", "recess_depth_mm", "recess_face_count", "semi_angle_deg"):
+                data.pop(key, None)
+        return data
 
     @model_validator(mode="after")
     def _validate_wall_measurements(self) -> RawHoleObservation:

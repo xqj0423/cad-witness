@@ -195,7 +195,7 @@
             }
           ],
           "default": null,
-          "description": "Symmetric ± tolerance on rectangular plate bbox/length/width (required for rectangular_plate).",
+          "description": "Symmetric \u00b1 tolerance on rectangular plate bbox/length/width (required for rectangular_plate).",
           "title": "Envelope Mm"
         },
         "outer_diameter_mm": {
@@ -210,11 +210,11 @@
             }
           ],
           "default": null,
-          "description": "Symmetric ± tolerance on flange outer diameter (required for circular_flange).",
+          "description": "Symmetric \u00b1 tolerance on flange outer diameter (required for circular_flange).",
           "title": "Outer Diameter Mm"
         },
         "thickness_mm": {
-          "description": "Symmetric ± tolerance on plate/flange thickness.",
+          "description": "Symmetric \u00b1 tolerance on plate/flange thickness.",
           "maximum": 1.7976931348623157e+308,
           "minimum": 0,
           "title": "Thickness Mm",
@@ -545,10 +545,7 @@
             }
           ],
           "default": null,
-          "maximum": 1.7976931348623157e+308,
-          "minimum": 0,
-          "title": "Angle Tolerance Deg",
-          "type": "number"
+          "title": "Angle Tolerance Deg"
         },
         "axis": {
           "description": "Declared bore axis: +Z or -Z.",
@@ -780,11 +777,11 @@
             }
           ],
           "default": null,
-          "description": "Symmetric ± blind or counterbore depth tolerance in mm (>= 0; required when these holes exist without per-hole depth_tolerance_mm).",
+          "description": "Symmetric \u00b1 blind or counterbore depth tolerance in mm (>= 0; required when these holes exist without per-hole depth_tolerance_mm).",
           "title": "Depth Mm"
         },
         "diameter_mm": {
-          "description": "Symmetric ± hole diameter tolerance in mm (>= 0).",
+          "description": "Symmetric \u00b1 hole diameter tolerance in mm (>= 0).",
           "maximum": 1.7976931348623157e+308,
           "minimum": 0,
           "title": "Diameter Mm",

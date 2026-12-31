@@ -33,8 +33,10 @@ from .report_schema import (
     _joint_center_passes,
     _limit,
     _measurement_passes,
+    _number,
     _position_passes,
     _validate_dimension_agreement,
+    _within,
     canonical_radial_delta,
     canonical_scalar_delta,
     derive_spec_expectations,
@@ -247,32 +249,52 @@ def _compare_hole(hole_id, nominal, obs: ObservedHole) -> tuple[HolePositionEvid
         position.repair_hint = str(exc)
     if position.status == FAIL:
         dx, dy = position.delta_x_mm, position.delta_y_mm
+        xy_passes = _position_xy_passes(position)
+        angle_fails = (
+            b.kind == "countersink"
+            and position.kind == "countersink"
+            and position.expected_angle_deg is not None
+            and position.angle_tolerance_deg is not None
+            and b.semi_angle_deg is not None
+            and abs(_number(b.semi_angle_deg) - _number(position.expected_angle_deg) / 2)
+            > _limit(position.angle_tolerance_deg) / 2
+        )
+        depth_fails = (
+            b.kind in ("blind", "counterbore")
+            and position.kind == b.kind
+            and position.actual_depth_mm is not None
+            and position.expected_depth_mm is not None
+            and position.depth_tolerance_mm is not None
+            and not _within(position.actual_depth_mm, position.expected_depth_mm, position.depth_tolerance_mm)
+        )
         position.issue_kind = (
             "kind"
             if b.kind != position.kind
             else "opening"
             if position.expected_opening != b.opening and b.kind != "through"
             else "position"
-            if not _position_xy_passes(position)
+            if not xy_passes
             else "angle" if b.kind == "countersink" else "depth"
         )
-        hints = [
-            f"{hole_id}: signed XY deviation X {dx:+.12g} mm, Y {dy:+.12g} mm",
-            f"move X {-dx:+.12g} mm and Y {-dy:+.12g} mm to nominal",
-        ]
+        hints = []
+        if not xy_passes:
+            hints.append(
+                f"signed XY deviation X {dx:+.12g} mm, Y {dy:+.12g} mm. "
+                f"move X {-dx:+.12g} mm and Y {-dy:+.12g} mm to nominal"
+            )
         if b.kind != position.kind:
             hints.append(f"change {b.kind} hole to {position.kind}")
         elif b.kind != "through":
             if b.opening != position.expected_opening:
                 hints.append(f"open from {position.expected_opening} instead of {b.opening}")
-            if position.delta_angle_deg:
+            if angle_fails and position.delta_angle_deg is not None:
                 delta = position.delta_angle_deg
                 hints.append(f"included angle deviation {delta:+.12g} deg; adjust by {-delta:+.12g} deg")
-            if position.delta_depth_mm:
+            if depth_fails and position.delta_depth_mm is not None:
                 hints.append(
                     f"depth deviation {position.delta_depth_mm:+.12g} mm; adjust by {-position.delta_depth_mm:+.12g} mm"
                 )
-        position.repair_hint = ". ".join(hints)
+        position.repair_hint = f"{hole_id}: " + ". ".join(hints)
     diameter.actual_mm = b.diameter_mm
     diameter.delta_mm = canonical_scalar_delta(b.diameter_mm, diameter.expected_mm)
     diameter.angular_coverage_deg, diameter.merged_face_count = b.angular_coverage_deg, b.face_count
@@ -288,8 +310,23 @@ def _compare_hole(hole_id, nominal, obs: ObservedHole) -> tuple[HolePositionEvid
         diameter.repair_hint = str(exc)
     if diameter.status == FAIL:
         hints = []
-        for name, delta in (("diameter", diameter.delta_mm), (f"{kind} diameter", diameter.delta_outer_diameter_mm)):
-            if delta is not None and abs(delta) > diameter.tolerance_mm:
+        for name, actual, expected, delta, tol in (
+            ("diameter", diameter.actual_mm, diameter.expected_mm, diameter.delta_mm, diameter.tolerance_mm),
+            (
+                f"{kind} diameter",
+                diameter.actual_outer_diameter_mm,
+                diameter.expected_outer_diameter_mm,
+                diameter.delta_outer_diameter_mm,
+                diameter.outer_diameter_tolerance_mm,
+            ),
+        ):
+            if (
+                actual is not None
+                and expected is not None
+                and delta is not None
+                and tol is not None
+                and not _within(actual, expected, tol)
+            ):
                 hints.append(f"{name} deviation {delta:+.12g} mm. Adjust {name} by {-delta:+.12g} mm.")
         diameter.repair_hint = f"{hole_id}: " + " ".join(hints)
     return position, diameter

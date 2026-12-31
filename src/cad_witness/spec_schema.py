@@ -339,7 +339,7 @@ class HoleSpec(BaseModel):
 
     @field_validator(
         "counterbore_diameter_mm", "counterbore_depth_mm", "countersink_diameter_mm",
-        "countersink_angle_deg", "angle_tolerance_deg", mode="before",
+        "countersink_angle_deg", mode="before",
     )
     @classmethod
     def _validate_recess_number(cls, v: Any, info: Any) -> float:
@@ -356,7 +356,7 @@ class HoleSpec(BaseModel):
         return val
 
     @field_validator(
-        "position_tolerance_mm", "diameter_tolerance_mm", "depth_tolerance_mm", mode="before"
+        "position_tolerance_mm", "diameter_tolerance_mm", "depth_tolerance_mm", "angle_tolerance_deg", mode="before"
     )
     @classmethod
     def _validate_tols(cls, v: Any, info: Any) -> float | None:
@@ -823,7 +823,6 @@ def export_spec_json_schema() -> dict[str, Any]:
             },
             "else": {"not": {"anyOf": [{"required": [name]} for name in forbidden]}},
         })
-    definitions["HoleSpec"]["properties"]["angle_tolerance_deg"].update(nonnegative)
     for default_name, override, kinds in (
         ("position_mm", "position_tolerance_mm", ()),
         ("diameter_mm", "diameter_tolerance_mm", ()),
@@ -845,7 +844,11 @@ def export_spec_json_schema() -> dict[str, Any]:
         ("DimensionsSpec", ("length_x_mm", "width_y_mm", "outer_diameter_mm", "thickness_mm"), positive),
         ("DimensionTolerancesSpec", ("envelope_mm", "center_xy_mm", "outer_diameter_mm", "thickness_mm"), nonnegative),
         ("HoleTolerancesSpec", ("position_mm", "diameter_mm", "depth_mm", "angle_deg"), nonnegative),
-        ("HoleSpec", ("position_tolerance_mm", "diameter_tolerance_mm", "depth_tolerance_mm"), nonnegative),
+        (
+            "HoleSpec",
+            ("position_tolerance_mm", "diameter_tolerance_mm", "depth_tolerance_mm", "angle_tolerance_deg"),
+            nonnegative,
+        ),
         ("HoleSpec", ("diameter_mm", "depth_mm"), positive),
         ("TopologySpec", ("solid_count", "face_count", "edge_count"), {"type": "integer", "minimum": 1}),
     ):

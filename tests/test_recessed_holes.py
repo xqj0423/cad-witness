@@ -224,3 +224,286 @@ def test_plain_split_blind_hole(tmp_path, workers, opening):
     pos, = report.checks.hole_positions.holes
     assert (pos.kind, pos.actual_opening, pos.actual_depth_mm) == ("blind", opening, 3)
     assert report.checks.hole_diameters.holes[0].merged_face_count == 2
+
+
+_SPLIT_SHOULDER_SCRIPT = """
+import json, math, sys
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.Interface import Interface_Static
+from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+
+cfg = json.loads(sys.argv[2])
+sx, sy, t = cfg.get("size", [50.0, 40.0, 10.0])
+
+
+def split_cyl(hx, hy, z0, r, h, n=2):
+    w = math.tau / n
+    wedges = [
+        BRepPrimAPI_MakeCylinder(
+            gp_Ax2(gp_Pnt(hx, hy, z0), gp_Dir(0, 0, 1), gp_Dir(math.cos(i * w), math.sin(i * w), 0)),
+            r, h, w,
+        ).Shape()
+        for i in range(n)
+    ]
+    out = wedges[0]
+    for wedge in wedges[1:]:
+        out = BRepAlgoAPI_Fuse(out, wedge).Shape()
+    return out
+
+
+def split_cone(hx, hy, z_small, r_small, r_large, depth, opening):
+    zdir = gp_Dir(0, 0, 1 if opening == "+Z" else -1)
+    wedges = [
+        BRepPrimAPI_MakeCone(
+            gp_Ax2(gp_Pnt(hx, hy, z_small), zdir, gp_Dir(math.cos(i * math.pi), math.sin(i * math.pi), 0)),
+            r_small, r_large, depth, math.pi,
+        ).Shape()
+        for i in range(2)
+    ]
+    return BRepAlgoAPI_Fuse(wedges[0], wedges[1]).Shape()
+
+
+mode = cfg["mode"]
+if mode == "mirror_cbore":
+    hx, hy, dp, do, dep = cfg["hx"], cfg["hy"], cfg["dp"], cfg["do"], cfg["dep"]
+    h1 = BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), hx, sy, t).Shape()
+    h2 = BRepPrimAPI_MakeBox(gp_Pnt(hx, 0, 0), sx - hx, sy, t).Shape()
+    tp = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(hx, hy, -1), gp_Dir(0, 0, 1)), dp / 2, t + 2).Shape()
+    to = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(hx, hy, t - dep), gp_Dir(0, 0, 1)), do / 2, dep + 1).Shape()
+    shape = BRepAlgoAPI_Fuse(
+        BRepAlgoAPI_Cut(BRepAlgoAPI_Cut(h1, tp).Shape(), to).Shape(),
+        BRepAlgoAPI_Cut(BRepAlgoAPI_Cut(h2, tp).Shape(), to).Shape(),
+    ).Shape()
+elif mode == "split_tool_cbore":
+    hx, hy, dp, do, dep = cfg["hx"], cfg["hy"], cfg["dp"], cfg["do"], cfg["dep"]
+    shape = BRepPrimAPI_MakeBox(sx, sy, t).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(hx, hy, -1, dp / 2, t + 2)).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(hx, hy, t - dep, do / 2, dep + 1)).Shape()
+elif mode == "flange_mixed":
+    shape = BRepPrimAPI_MakeCylinder(sx / 2, t).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(30, 0, -1, 3.0, t + 2)).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cone(30, 0, t - 3.0, 3.0, 6.0, 3.0, "+Z")).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(-30, 0, -1, 3.0, t + 2)).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(-30, 0, -1, 5.5, 6.0)).Shape()
+elif mode == "all_four_kinds":
+    shape = BRepPrimAPI_MakeBox(sx, sy, t).Shape()
+    t1 = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(20, 20, -1), gp_Dir(0, 0, 1)), 4, t + 2).Shape()
+    t2 = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(40, 20, t - 5), gp_Dir(0, 0, 1)), 4, 6).Shape()
+    shape = BRepAlgoAPI_Cut(shape, t1).Shape()
+    shape = BRepAlgoAPI_Cut(shape, t2).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(60, 20, -1, 3.0, t + 2)).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(60, 20, t - 4.0, 5.5, 5.0)).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cyl(80, 20, -1, 3.0, t + 2)).Shape()
+    shape = BRepAlgoAPI_Cut(shape, split_cone(80, 20, 3.0, 3.0, 6.0, 3.0, "-Z")).Shape()
+else:
+    raise ValueError(mode)
+
+writer = STEPControl_Writer()
+Interface_Static.SetCVal_s("write.step.unit", "MM")
+writer.Transfer(shape, STEPControl_AsIs)
+writer.Write(sys.argv[1])
+"""
+
+
+def _make_split_shoulder_step(path: Path, cfg: dict) -> None:
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [sys.executable, "-c", _SPLIT_SHOULDER_SCRIPT, str(path), json.dumps(cfg)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
+@pytest.mark.parametrize(
+    ("mode", "depth", "outer", "expected_code"),
+    [
+        ("mirror_cbore", 3.0, 14.0, 0),
+        ("split_tool_cbore", 3.05, 14.0, 0),
+        ("split_tool_cbore", 3.051, 14.0, 1),
+        ("mirror_cbore", 3.0, 14.2, 1),
+    ],
+)
+def test_split_planar_shoulder_counterbore(tmp_path, workers, mode, depth, outer, expected_code):
+    step, spec = tmp_path / f"{mode}.step", tmp_path / "spec.json"
+    _make_split_shoulder_step(step, {"mode": mode, "hx": 25.0, "hy": 20.0, "dp": 8.0, "do": outer, "dep": depth})
+    hole = dict(_recess("counterbore", "+Z"), x_mm=25.0, y_mm=20.0)
+    _spec(spec, [hole])
+    report = verify_step(step, spec, batch_workers=workers, deterministic=True)
+    assert report.exit_code == expected_code, report.summary_text
+    serialized = json.loads(serialize_report_json(report, spec_binding=report.spec_binding))
+    REPORT.validate(serialized)
+    supp = serialized["worker_diagnostics"]["worker_b"]["observation"]["supplement"]
+    assert any(p["face_count"] >= 2 for p in supp["interior_z_planes"])
+
+
+def test_split_shoulder_counterbore_on_flange_and_four_kind_plate(tmp_path, workers):
+    flange_step, flange_spec = tmp_path / "flange.step", tmp_path / "flange.spec.json"
+    _make_split_shoulder_step(flange_step, {"mode": "flange_mixed", "size": [100.0, 100.0, 15.0]})
+    _spec(
+        flange_spec,
+        [
+            dict(_recess("countersink", "+Z"), id="H1", x_mm=30, y_mm=0, diameter_mm=6, countersink_diameter_mm=12),
+            dict(
+                _recess("counterbore", "-Z"),
+                id="H2",
+                x_mm=-30,
+                y_mm=0,
+                diameter_mm=6,
+                counterbore_diameter_mm=11,
+                counterbore_depth_mm=5,
+            ),
+        ],
+        flange=True,
+    )
+    flange_report = verify_step(flange_step, flange_spec, batch_workers=workers, deterministic=True)
+    assert flange_report.exit_code == 0, flange_report.summary_text
+    REPORT.validate(json.loads(serialize_report_json(flange_report, spec_binding=flange_report.spec_binding)))
+
+    mixed_step, mixed_spec = tmp_path / "mixed.step", tmp_path / "mixed.spec.json"
+    _make_split_shoulder_step(mixed_step, {"mode": "all_four_kinds", "size": [100.0, 60.0, 12.0]})
+    _spec(
+        mixed_spec,
+        [
+            _hole("H1", 20, 20, 8),
+            _hole("H2", 40, 20, 8, depth=5, opening="+Z"),
+            dict(
+                _recess("counterbore", "+Z"),
+                id="H3",
+                x_mm=60,
+                y_mm=20,
+                diameter_mm=6,
+                counterbore_diameter_mm=11,
+                counterbore_depth_mm=4,
+            ),
+            dict(_recess("countersink", "-Z"), id="H4", x_mm=80, y_mm=20, diameter_mm=6, countersink_diameter_mm=12),
+        ],
+    )
+    data = json.loads(mixed_spec.read_bytes())
+    data["dimensions"].update(length_x_mm=100, width_y_mm=60, thickness_mm=12)
+    mixed_spec.write_text(json.dumps(data), encoding="utf-8")
+    mixed_report = verify_step(mixed_step, mixed_spec, batch_workers=workers, deterministic=True)
+    assert mixed_report.exit_code == 0, mixed_report.summary_text
+    REPORT.validate(json.loads(serialize_report_json(mixed_report, spec_binding=mixed_report.spec_binding)))
+
+
+def test_repair_hint_respects_float_guard_and_omits_passing_subdimensions(tmp_path, workers):
+    # Case 1: pilot diameter within tol + 1e-9 guard while counterbore outer diameter fails.
+    cb_step, cb_spec = tmp_path / "cb_guard.step", tmp_path / "cb_guard.spec.json"
+    _step(cb_step, variant="counterbore", holes=[(20, 20, 8.0500000005, None, None), (20, 20, 15.0, 3.0, "+Z")])
+    _spec(cb_spec, [_recess("counterbore", "+Z")])
+    cb_report = verify_step(cb_step, cb_spec, batch_workers=workers, deterministic=True)
+    assert cb_report.exit_code == 1, cb_report.summary_text
+    dia_hint = cb_report.checks.hole_diameters.holes[0].repair_hint or ""
+    assert "counterbore diameter deviation" in dia_hint
+    assert "H1: diameter deviation" not in dia_hint
+
+    # Case 2: countersink with only reversed opening omits angle/XY floating-point noise.
+    cs_step, cs_spec = tmp_path / "cs_open.step", tmp_path / "cs_open.spec.json"
+    _step(cs_step, variant="countersink", holes=[(20, 20, 8, None, None), (20, 20, 14, 3, "-Z")])
+    _spec(cs_spec, [_recess("countersink", "+Z")])
+    cs_report = verify_step(cs_step, cs_spec, batch_workers=workers, deterministic=True)
+    assert cs_report.exit_code == 1, cs_report.summary_text
+    pos = cs_report.checks.hole_positions.holes[0]
+    assert pos.issue_kind == "opening"
+    pos_hint = pos.repair_hint or ""
+    assert "open from +Z instead of -Z" in pos_hint
+    assert "included angle deviation" not in pos_hint
+    assert "signed XY deviation" not in pos_hint
+
+    # Case 3: outer diameter hint checks outer_diameter_tolerance_mm explicitly.
+    from cad_witness.checks import _compare_hole
+    from cad_witness.matching import ObservedHole
+    from cad_witness.observations import RawHoleObservation, WorkerAHole, WorkerAHoleStage
+
+    raw_a = WorkerAHole(
+        x=20.0, y=20.0, diameter=14.08, depth=10.0, type="counterbore", axis=(0.0, 0.0, 1.0),
+        through=True, opening="+Z",
+        stages=[
+            WorkerAHoleStage(
+                x=20.0, y=20.0, axis_drift_mm=0.0, diameter=14.08, depth=3.0, z_min=7.0, z_max=10.0, faces=[0],
+            ),
+            WorkerAHoleStage(
+                x=20.0, y=20.0, axis_drift_mm=0.0, diameter=8.12, depth=7.0, z_min=0.0, z_max=7.0, faces=[1],
+            ),
+        ],
+    )
+    raw_b = RawHoleObservation(
+        center_xy_mm=(20.0, 20.0), axis=(0.0, 0.0, 1.0), radius_mm=4.06, diameter_mm=8.12,
+        z_min_mm=0.0, z_max_mm=7.0, depth_mm=7.0, angular_coverage_deg=360.0,
+        is_full_360=True, continuous_axial_wall=True, face_count=1, kind="counterbore",
+        outer_diameter_mm=14.08, recess_depth_mm=3.0, recess_face_count=1, opening="+Z",
+    )
+    nominal = {
+        "kind": "counterbore", "xy": (20.0, 20.0), "axis": (0.0, 0.0, 1.0),
+        "diameter": 8.0, "diameter_tolerance": 0.05,
+        "outer_diameter": 14.0, "outer_tolerance": 0.1,
+        "depth": 3.0, "depth_tolerance": 0.05,
+        "angle": None, "angle_tolerance": None,
+        "opening": "+Z", "position_tolerance": 0.05,
+    }
+    _, dia = _compare_hole("H1", nominal, ObservedHole(a_index=0, b_index=0, a=raw_a, b=raw_b))
+    assert dia.status == "fail"
+    assert "diameter deviation" in (dia.repair_hint or "")
+    assert "counterbore diameter deviation" not in (dia.repair_hint or "")
+
+
+def test_round_rims_matches_is_measured_z_axis_threshold():
+    import subprocess
+    import sys
+
+    probe = """
+import json
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+from OCP.collections import IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher
+from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+from OCP.TopExp import TopExp, TopExp_Explorer
+from OCP.TopoDS import TopoDS
+from OCP.BRepAdaptor import BRepAdaptor_Surface
+from OCP.GeomAbs import GeomAbs_Plane
+from cad_witness.workers.worker_b import _round_rims
+
+out = {}
+for label, tilt in (("within_tol", 5e-6), ("over_tol", 2e-5)):
+    shape = BRepPrimAPI_MakeBox(50, 40, 10).Shape()
+    p_cyl = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(20, 20, -1), gp_Dir(0, 0, 1)), 4, 12).Shape()
+    o_cyl = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(20, 20, 7), gp_Dir(0, 0, 1)), 7, 4).Shape()
+    shape = BRepAlgoAPI_Cut(BRepAlgoAPI_Cut(shape, p_cyl).Shape(), o_cyl).Shape()
+    trsf = gp_Trsf()
+    trsf.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 1, 0)), tilt)
+    shape = BRepBuilderAPI_Transform(shape, trsf, True).Shape()
+    edge_faces = IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher()
+    TopExp.MapShapesAndAncestors_s(shape, TopAbs_EDGE, TopAbs_FACE, edge_faces)
+    shoulder = None
+    exp = TopExp_Explorer(shape, TopAbs_FACE)
+    while exp.More():
+        f = TopoDS.Face(exp.Current())
+        exp.Next()
+        s = BRepAdaptor_Surface(f, True)
+        if s.GetType() == GeomAbs_Plane and 6.0 < s.Plane().Location().Z() < 8.0:
+            shoulder = f
+            break
+    assert shoulder is not None
+    out[label] = len(_round_rims([shoulder], edge_faces))
+print(json.dumps(out))
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout) == {"within_tol": 2, "over_tol": 0}

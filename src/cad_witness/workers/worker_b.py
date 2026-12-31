@@ -254,21 +254,52 @@ def _edges(face: Any):
 
 
 def _transition_groups(transitions: list[Any], edge_faces: Any):
-    """A shoulder is one planar face. Follow shared edges between cone patches."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    """Group coplanar line-adjacent planar shoulders and edge-connected cone patches."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
     from OCP.collections import IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher
-    from OCP.GeomAbs import GeomAbs_Cone
+    from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Line
+    from OCP.TopAbs import TopAbs_REVERSED
 
     cones = IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher()
-    pending = {}
+    pending_cones: dict[int, Any] = {}
+    planes = IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher()
+    pending_planes: dict[int, tuple[Any, float, int]] = {}
     for face in transitions:
-        if BRepAdaptor_Surface(face).GetType() == GeomAbs_Cone:
-            pending[cones.Add(face)] = face
+        surface = BRepAdaptor_Surface(face, True)
+        if surface.GetType() == GeomAbs_Cone:
+            pending_cones[cones.Add(face)] = face
         else:
-            yield [face], False
+            plane = surface.Plane()
+            nz = plane.Axis().Direction().Z()
+            if face.Orientation() == TopAbs_REVERSED:
+                nz = -nz
+            sign = 1 if nz > 0 else -1
+            pending_planes[planes.Add(face)] = (face, plane.Location().Z(), sign)
 
-    while pending:
-        stack = [pending.popitem()[1]]
+    while pending_planes:
+        seed_face, seed_z, seed_sign = pending_planes.popitem()[1]
+        stack = [seed_face]
+        group = []
+        while stack:
+            face = stack.pop()
+            group.append(face)
+            for edge in _edges(face):
+                if BRep_Tool.Degenerated_s(edge) or BRep_Tool.IsClosed_s(edge, face):
+                    continue
+                if BRepAdaptor_Curve(edge).GetType() != GeomAbs_Line:
+                    continue
+                for neighbour in edge_faces.FindFromKey(edge):
+                    index = planes.FindIndex(neighbour)
+                    if index in pending_planes:
+                        nbr_face, nbr_z, nbr_sign = pending_planes[index]
+                        if nbr_sign == seed_sign and abs(nbr_z - seed_z) <= PLANE_GROUP_MM:
+                            pending_planes.pop(index)
+                            stack.append(nbr_face)
+        yield group, False
+
+    while pending_cones:
+        stack = [pending_cones.popitem()[1]]
         group = []
         while stack:
             face = stack.pop()
@@ -276,8 +307,8 @@ def _transition_groups(transitions: list[Any], edge_faces: Any):
             for edge in _edges(face):
                 for neighbour in edge_faces.FindFromKey(edge):
                     index = cones.FindIndex(neighbour)
-                    if index in pending:
-                        stack.append(pending.pop(index))
+                    if index in pending_cones:
+                        stack.append(pending_cones.pop(index))
         yield group, True
 
 
@@ -308,13 +339,13 @@ def _round_rims(faces: list[Any], edge_faces: Any) -> list[_Rim]:
             other = TopoDS.Face(neighbours[0])
             curve = BRepAdaptor_Curve(edge)
             if any(other.IsSame(f) for f in faces):
-                if curve.GetType() != GeomAbs_Line:  # Only longitudinal seams join cone patches.
+                if curve.GetType() != GeomAbs_Line:  # Only line seams join cone or planar shoulder patches.
                     return []
                 continue
             if curve.GetType() != GeomAbs_Circle:
                 return []
             circle = curve.Circle()
-            if abs(circle.Axis().Direction().Z()) < 1 - 1e-12:
+            if not is_measured_z_axis(circle.Axis().Direction().Coord()):
                 return []
             x, y, z = circle.Location().Coord()
             for rim in rims:
