@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import math
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    StrictInt,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from .constants import (
     DUAL_SOURCE_CONFLICT_THRESHOLD_MM,
@@ -107,6 +118,9 @@ class WorkerAHoleTrace(UpstreamObservation):
     checks: list[str]
 
 
+RECESSED_KINDS = ("counterbore", "countersink")
+
+
 class WorkerAHole(UpstreamObservation):
     type: str
     x: float
@@ -125,6 +139,14 @@ class WorkerAHole(UpstreamObservation):
     outer_diameter_mm: float | None = None
     cone_depth_mm: float | None = None
     pilot_diameter_mm: float | None = None
+
+    @property
+    def bore_diameter_mm(self) -> float:
+        if self.type in RECESSED_KINDS:
+            if not self.through or not self.stages or len(self.stages) != 2:
+                raise ValueError("Expected two stages with a through pilot")
+            return self.stages[1].diameter
+        return self.diameter
 
 
 class WorkerAOutlineProfile(UpstreamObservation):
@@ -232,11 +254,6 @@ class WorkerBInspection(UpstreamObservation):
     chamfer_candidates: list[WorkerBChamfer] | None = None
     limitations: list[str] | None = None
 
-    @property
-    def has_unsupported_surfaces(self) -> bool:
-        counts = self.surface_type_counts or {}
-        return any(counts.get(kind, 0) for kind in ("cone", "sphere", "torus", "bspline", "other"))
-
 
 class CapPlaneInfo(BaseModel):
     """Z-normal planar face group discovered by Worker B read-only OCP inspection."""
@@ -309,11 +326,45 @@ class RawHoleObservation(BaseModel):
     is_full_360: bool
     continuous_axial_wall: bool
     face_count: Count
-    kind: Literal["through", "blind", "unclassified"]
+    kind: Literal["through", "blind", "counterbore", "countersink", "unclassified"]
+    outer_diameter_mm: float | None = Field(default=None, gt=0)
+    recess_depth_mm: float | None = Field(default=None, gt=0)
+    recess_face_count: Count = 0
+    semi_angle_deg: float | None = Field(default=None, gt=0, lt=90)
     opening: Literal["+Z", "-Z"] | None
+
+    @model_serializer(mode="wrap")
+    def _omit_non_recess_defaults(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if self.kind not in RECESSED_KINDS and (
+            data.get("outer_diameter_mm") is None
+            and data.get("recess_depth_mm") is None
+            and data.get("recess_face_count", 0) == 0
+            and data.get("semi_angle_deg") is None
+        ):
+            for key in ("outer_diameter_mm", "recess_depth_mm", "recess_face_count", "semi_angle_deg"):
+                data.pop(key, None)
+        return data
 
     @model_validator(mode="after")
     def _validate_wall_measurements(self) -> RawHoleObservation:
+        if self.kind in RECESSED_KINDS:
+            if (not self.opening or not self.recess_face_count or not self.recess_depth_mm or self.depth_mm <= 0
+                    or not self.outer_diameter_mm
+                    or self.outer_diameter_mm <= self.diameter_mm or not self.continuous_axial_wall):
+                raise ValueError("Incomplete through pilot or recess measurements")
+            if self.kind == "countersink":
+                if self.semi_angle_deg is None:
+                    raise ValueError("Missing cone half-angle")
+                change = self.recess_depth_mm * math.tan(math.radians(self.semi_angle_deg))
+                if abs(change - (self.outer_diameter_mm - self.diameter_mm) / 2) > SAME_SOURCE_CAP_ALIGNMENT_TOL_MM:
+                    raise ValueError("Cone half-angle contradicts its radii and depth")
+            elif self.semi_angle_deg is not None:
+                raise ValueError("A counterbore cannot carry a cone angle")
+        elif self.recess_face_count or any(
+            v is not None for v in (self.outer_diameter_mm, self.recess_depth_mm, self.semi_angle_deg)
+        ):
+            raise ValueError("Unexpected recess measurements")
         if self.is_full_360 and not raw_hole_is_full_360(self.angular_coverage_deg):
             raise ValueError("Raw hole is_full_360 contradicts angular coverage")
         if self.continuous_axial_wall and not raw_hole_continuous_axial_wall(
@@ -325,6 +376,27 @@ class RawHoleObservation(BaseModel):
         if abs(self.depth_mm - (self.z_max_mm - self.z_min_mm)) > FLOAT_GUARD_MM:
             raise ValueError("Raw hole depth_mm contradicts its axial span")
         return self
+
+
+def recess_agrees(a: WorkerAHole, b: RawHoleObservation) -> bool:
+    """Worker A lists the wide stage first. Worker B records the pilot plus the recess."""
+    if (a.type != b.kind or b.kind not in RECESSED_KINDS or not a.through or a.opening != b.opening
+            or not a.stages or len(a.stages) != 2):
+        return False
+    large, pilot = a.stages
+    tol = DUAL_SOURCE_CONFLICT_THRESHOLD_MM
+    if (large.diameter <= pilot.diameter or a.diameter != large.diameter
+            or abs(large.diameter - b.outer_diameter_mm) > tol
+            or abs(large.depth - b.recess_depth_mm) > tol
+            or abs(pilot.diameter - b.diameter_mm) > tol or abs(pilot.depth - b.depth_mm) > tol
+            or abs(pilot.z_min - b.z_min_mm) > tol or abs(pilot.z_max - b.z_max_mm) > tol
+            or any(math.dist((stage.x, stage.y), b.center_xy_mm) > tol for stage in a.stages)):
+        return False
+    if b.kind == "countersink":
+        return (a.angle_deg is not None and abs(a.angle_deg - 2 * b.semi_angle_deg) <= 1e-7
+                and a.pilot_diameter_mm == pilot.diameter and a.outer_diameter_mm == large.diameter
+                and a.cone_depth_mm == large.depth)
+    return True
 
 
 class WorkerBSupplement(BaseModel):
@@ -364,6 +436,15 @@ class WorkerBSupplement(BaseModel):
         if self.all_shells_closed != closed:
             raise ValueError("all_shells_closed contradicts solid shell closure or free topology counts")
         bottom, top = self.external_bottom_cap_z_mm, self.external_top_cap_z_mm
+        for hole in self.raw_holes:
+            if hole.kind in RECESSED_KINDS:
+                low, high = hole.z_min_mm, hole.z_max_mm
+                if hole.opening == "+Z":
+                    high += hole.recess_depth_mm
+                else:
+                    low -= hole.recess_depth_mm
+                if not outer_cylinder_matches_external_caps(low, high, bottom, top):
+                    raise ValueError("Recess and pilot must span both external caps")
         for cylinder in self.outer_cylinders:
             if cylinder.matches_external_caps != outer_cylinder_matches_external_caps(
                 cylinder.z_min_mm, cylinder.z_max_mm, bottom, top,
@@ -399,6 +480,14 @@ class WorkerBObservation(BaseModel):
         return len(self.supplement.raw_holes), self.inspection.solid_count
 
     @property
+    def has_unsupported_surfaces(self) -> bool:
+        counts = self.inspection.surface_type_counts or {}
+        cone_faces = sum(h.recess_face_count for h in self.supplement.raw_holes if h.kind == "countersink")
+        return counts.get("cone", 0) != cone_faces or any(
+            counts.get(kind, 0) for kind in ("sphere", "torus", "bspline", "other")
+        )
+
+    @property
     def has_unresolved_fillet_arcs(self) -> bool:
         """An upstream partial periodic face can be a patch of a complete, coaxial wall."""
         arcs = self.inspection.fillet_arcs
@@ -406,23 +495,24 @@ class WorkerBObservation(BaseModel):
             return False
         supplement = self.supplement
         supported_walls = [
-            (hole, "concave_internal") for hole in supplement.raw_holes
+            (hole.face_count, hole.radius_mm, hole.z_max_mm - hole.z_min_mm, "concave_internal")
+            for hole in supplement.raw_holes
             if hole.is_full_360 and hole.continuous_axial_wall
         ] + [
-            (wall, "convex_external") for wall in supplement.outer_cylinders
-            if wall.is_full_360 and wall.continuous_cap_to_cap
+            (hole.recess_face_count, hole.outer_diameter_mm / 2, hole.recess_depth_mm, "concave_internal")
+            for hole in supplement.raw_holes if hole.kind == "counterbore"
+        ] + [
+            (wall.face_count, wall.radius_mm, wall.z_max_mm - wall.z_min_mm, "convex_external")
+            for wall in supplement.outer_cylinders if wall.is_full_360 and wall.continuous_cap_to_cap
         ]
-        if sum(wall.face_count for wall, _ in supported_walls) != (self.inspection.surface_type_counts or {}).get(
-            "cylinder"
-        ):
+        if sum(wall[0] for wall in supported_walls) != (self.inspection.surface_type_counts or {}).get("cylinder"):
             return True
         threshold = DUAL_SOURCE_CONFLICT_THRESHOLD_MM
         return any(
             not is_measured_z_axis(arc.axis) or not any(
-                wall.face_count > 1 and arc.concavity == side
-                and abs(wall.radius_mm - arc.radius_mm) <= threshold
-                and abs((wall.z_max_mm - wall.z_min_mm) - arc.length_mm) <= threshold
-                for wall, side in supported_walls
+                count > 1 and arc.concavity == side
+                and abs(radius - arc.radius_mm) <= threshold and abs(length - arc.length_mm) <= threshold
+                for count, radius, length, side in supported_walls
             )
             for arc in arcs
         )

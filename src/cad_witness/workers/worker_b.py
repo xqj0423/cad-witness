@@ -18,6 +18,7 @@ import math
 import os
 import sys
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -140,12 +141,14 @@ def _add_cylinder(groups: list[dict[str, Any]], face: Any, surface: Any, *, conv
             group["z_min"] = min(group["z_min"], bounds_min[2])
             group["z_max"] = max(group["z_max"], bounds_max[2])
             group["sections"].append(axial_interval)
+            group["faces"].append(face)
             group["lateral_area"] += area
             group["inner_cutout"] |= inner_cutout
             group["face_count"] += 1
             return True
     groups.append(dict(radius=radius, center=center, axis=axis, z_min=bounds_min[2], z_max=bounds_max[2],
-                       sections=[axial_interval], lateral_area=area, inner_cutout=inner_cutout, face_count=1))
+                       faces=[face], sections=[axial_interval], lateral_area=area,
+                       inner_cutout=inner_cutout, face_count=1))
     return True
 
 
@@ -222,6 +225,248 @@ def _hole_observation(
     )
 
 
+def _complete_turn(intervals: list[tuple[float, float]]) -> bool:
+    """Require a full union and a single turn of material, excluding overlapping patches."""
+    total = math.fsum(end - start for start, end in intervals)
+    covered = math.radians(_coverage_degrees(intervals))
+    return abs(total - math.tau) <= 1e-7 and abs(covered - math.tau) <= 1e-7
+
+
+def _complete_recess_wall(group: dict[str, Any]) -> bool:
+    # Ordinary bores can have axial subdivisions. Recess joins require equal Z spans.
+    intervals = []
+    for low, high, arcs in group["sections"]:
+        if abs(low - group["z_min"]) > CYLINDER_GROUP_MM or abs(high - group["z_max"]) > CYLINDER_GROUP_MM:
+            return False
+        intervals.extend(arcs)
+    return _complete_turn(intervals)
+
+
+def _edges(face: Any):
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
+    edges = TopExp_Explorer(face, TopAbs_EDGE)
+    while edges.More():
+        yield TopoDS.Edge(edges.Current())
+        edges.Next()
+
+
+def _transition_groups(transitions: list[Any], edge_faces: Any):
+    """Group coplanar line-adjacent planar shoulders and edge-connected cone patches."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from OCP.collections import IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher
+    from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Line
+    from OCP.TopAbs import TopAbs_REVERSED
+
+    cones = IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher()
+    pending_cones: dict[int, Any] = {}
+    planes = IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher()
+    pending_planes: dict[int, tuple[Any, float, int]] = {}
+    for face in transitions:
+        surface = BRepAdaptor_Surface(face, True)
+        if surface.GetType() == GeomAbs_Cone:
+            pending_cones[cones.Add(face)] = face
+        else:
+            plane = surface.Plane()
+            nz = plane.Axis().Direction().Z()
+            if face.Orientation() == TopAbs_REVERSED:
+                nz = -nz
+            sign = 1 if nz > 0 else -1
+            pending_planes[planes.Add(face)] = (face, plane.Location().Z(), sign)
+
+    while pending_planes:
+        seed_face, seed_z, seed_sign = pending_planes.popitem()[1]
+        stack = [seed_face]
+        group = []
+        while stack:
+            face = stack.pop()
+            group.append(face)
+            for edge in _edges(face):
+                if BRep_Tool.Degenerated_s(edge) or BRep_Tool.IsClosed_s(edge, face):
+                    continue
+                if BRepAdaptor_Curve(edge).GetType() != GeomAbs_Line:
+                    continue
+                for neighbour in edge_faces.FindFromKey(edge):
+                    index = planes.FindIndex(neighbour)
+                    if index in pending_planes:
+                        nbr_face, nbr_z, nbr_sign = pending_planes[index]
+                        if nbr_sign == seed_sign and abs(nbr_z - seed_z) <= PLANE_GROUP_MM:
+                            pending_planes.pop(index)
+                            stack.append(nbr_face)
+        yield group, False
+
+    while pending_cones:
+        stack = [pending_cones.popitem()[1]]
+        group = []
+        while stack:
+            face = stack.pop()
+            group.append(face)
+            for edge in _edges(face):
+                for neighbour in edge_faces.FindFromKey(edge):
+                    index = cones.FindIndex(neighbour)
+                    if index in pending_cones:
+                        stack.append(pending_cones.pop(index))
+        yield group, True
+
+
+@dataclass
+class _Rim:
+    radius: float
+    xy: tuple[float, float]
+    z: float
+    neighbours: list[Any] = field(default_factory=list)
+    intervals: list[tuple[float, float]] = field(default_factory=list)
+
+
+def _round_rims(faces: list[Any], edge_faces: Any) -> list[_Rim]:
+    """Merge complementary arcs in world coordinates, retaining every adjacent face."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Line
+    from OCP.TopoDS import TopoDS
+
+    rims: list[_Rim] = []
+    for face in faces:
+        for edge in _edges(face):
+            if BRep_Tool.IsClosed_s(edge, face):
+                continue
+            neighbours = [other for other in edge_faces.FindFromKey(edge) if not other.IsSame(face)]
+            if len(neighbours) != 1:
+                return []
+            other = TopoDS.Face(neighbours[0])
+            curve = BRepAdaptor_Curve(edge)
+            if any(other.IsSame(f) for f in faces):
+                if curve.GetType() != GeomAbs_Line:  # Only line seams join cone or planar shoulder patches.
+                    return []
+                continue
+            if curve.GetType() != GeomAbs_Circle:
+                return []
+            circle = curve.Circle()
+            if not is_measured_z_axis(circle.Axis().Direction().Coord()):
+                return []
+            x, y, z = circle.Location().Coord()
+            for rim in rims:
+                if (abs(rim.radius - circle.Radius()) <= CYLINDER_GROUP_MM
+                        and math.dist((*rim.xy, rim.z), (x, y, z)) <= CYLINDER_GROUP_MM):
+                    break
+            else:
+                rim = _Rim(circle.Radius(), (x, y), z)
+                rims.append(rim)
+            rim.neighbours.append(other)
+            first, last = curve.FirstParameter(), curve.LastParameter()
+            mid = curve.Value((first + last) / 2)
+            width = last - first
+            start = (math.atan2(mid.Y() - y, mid.X() - x) - width / 2) % math.tau
+            end = start + width
+            rim.intervals.append((start, min(end, math.tau)))
+            if end > math.tau:
+                rim.intervals.append((0.0, end - math.tau))
+    return rims if all(_complete_turn(rim.intervals) for rim in rims) else []
+
+
+def _cone_half_angle(faces: list[Any], small: _Rim, large: _Rim) -> float | None:
+    """Every patch must span both rims of the same analytic frustum."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Plane
+
+    if not all(BRepAdaptor_Surface(f).GetType() == GeomAbs_Plane for f in large.neighbours):
+        return None
+    tol = CYLINDER_GROUP_MM
+    low, high = sorted((small.z, large.z))
+    if high - low <= tol:
+        return None
+    angle = None
+    for face in faces:
+        cone = BRepAdaptor_Surface(face).Cone()
+        axis = cone.Axis().Direction()
+        lower, upper = _exact_bbox(face)
+        if (not is_measured_z_axis(axis.Coord()) or abs(lower[2] - low) > tol or abs(upper[2] - high) > tol):
+            return None
+        semi = abs(cone.SemiAngle())
+        if angle is not None and abs(angle - semi) > 1e-9:
+            return None
+        angle = semi
+        x, y, z = cone.Location().Coord()
+        for rim in (small, large):
+            offset = (rim.z - z) / axis.Z()
+            center = (x + offset * axis.X(), y + offset * axis.Y())
+            radius = cone.RefRadius() + offset * math.tan(cone.SemiAngle())
+            if math.dist(center, rim.xy) > tol or abs(radius - rim.radius) > tol:
+                return None
+    return math.degrees(angle)
+
+
+def _join_recesses(
+    walls: list[dict[str, Any]], holes: list[RawHoleObservation], transitions: list[Any],
+    edge_faces: Any, bottom: float | None, top: float | None,
+) -> list[RawHoleObservation]:
+    """Join a pilot only across an actual annular shoulder or a complete conical wall."""
+    if bottom is None or top is None:
+        return holes
+    tol = CYLINDER_GROUP_MM
+    consumed = set()
+    candidates = {
+        i for i, (wall, hole) in enumerate(zip(walls, holes, strict=True))
+        if hole.kind == "unclassified" and hole.continuous_axial_wall and _complete_recess_wall(wall)
+    }
+
+    def wall_at(rim: _Rim, z1: float, z2: float) -> int | None:
+        for i in candidates:
+            hole = holes[i]
+            if (abs(rim.radius - hole.radius_mm) > tol or math.dist(rim.xy, hole.center_xy_mm) > tol
+                    or abs(min(z1, z2) - hole.z_min_mm) > tol or abs(max(z1, z2) - hole.z_max_mm) > tol):
+                continue
+            faces = walls[i]["faces"]
+            if (all(any(f.IsSame(n) for f in faces) for n in rim.neighbours)
+                    and all(any(f.IsSame(n) for n in rim.neighbours) for f in faces)):
+                return i
+        return None
+
+    for faces, cone in _transition_groups(transitions, edge_faces):
+        rims = _round_rims(faces, edge_faces)
+        if len(rims) != 2:
+            continue
+        small, large = sorted(rims, key=lambda rim: rim.radius)
+        if large.radius - small.radius <= tol or math.dist(small.xy, large.xy) > tol:
+            continue
+        junction = small.z
+        if not bottom + tol < junction < top - tol:
+            continue
+        semi_angle = None
+        if cone:
+            semi_angle = _cone_half_angle(faces, small, large)
+            if semi_angle is None:
+                continue
+        elif abs(large.z - junction) > tol:
+            continue
+        for opening, entry, exit_z in (("+Z", top, bottom), ("-Z", bottom, top)):
+            pilot = wall_at(small, junction, exit_z)
+            if pilot is None:
+                continue
+            if cone:
+                if abs(large.z - entry) > tol:
+                    continue
+                recess_faces = len(faces)
+            else:
+                outer = wall_at(large, junction, entry)
+                if outer is None:
+                    continue
+                recess_faces = holes[outer].face_count
+                candidates.remove(outer)
+                consumed.add(outer)
+            candidates.remove(pilot)
+            holes[pilot] = holes[pilot].model_copy(update=dict(
+                kind="countersink" if cone else "counterbore", opening=opening,
+                outer_diameter_mm=2 * large.radius, recess_depth_mm=abs(entry - junction),
+                semi_angle_deg=semi_angle, recess_face_count=recess_faces,
+            ))
+            break
+    return [hole for i, hole in enumerate(holes) if i not in consumed]
+
+
 def _pkg_versions() -> dict[str, str]:
     versions: dict[str, str] = {}
     for name in ("brep-witness-bench", "cadquery-ocp"):
@@ -240,7 +485,7 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
         IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher,
         IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher,
     )
-    from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
+    from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane
     from OCP.GProp import GProp_GProps
     from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_REVERSED, TopAbs_SHELL, TopAbs_SOLID
     from OCP.TopExp import TopExp, TopExp_Explorer
@@ -300,6 +545,7 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
     planes: list[CapPlaneInfo] = []
     cylinders: list[dict[str, Any]] = []
     hole_walls: list[dict[str, Any]] = []
+    transitions = []
     non_z_cylinders = 0
     faces = TopExp_Explorer(shape, TopAbs_FACE)
     while faces.More():
@@ -311,6 +557,8 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
             groups = cylinders if convex else hole_walls
             if not _add_cylinder(groups, face, surface, convex=convex):
                 non_z_cylinders += 1
+        if surface.GetType() == GeomAbs_Cone:
+            transitions.append(face)
         if surface.GetType() != GeomAbs_Plane:
             continue
         plane = surface.Plane()
@@ -323,6 +571,8 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
         z = plane.Location().Z()
         extreme = bounds_max[2] if sign == 1 else bounds_min[2]
         external = abs(z - extreme) <= EXTREME_CAP_MM and not _is_blind_floor(face, edge_faces)
+        if not external:
+            transitions.append(face)
         props = GProp_GProps()
         BRepGProp.SurfaceProperties_s(face, props)
         area = abs(props.Mass())
@@ -368,6 +618,10 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
             face_count=cylinder["face_count"],
         ))
 
+    raw_holes = [_hole_observation(group, solids, bottom_z, top_z) for group in hole_walls]
+    if any(h.kind == "unclassified" for h in raw_holes):
+        raw_holes = _join_recesses(hole_walls, raw_holes, transitions, edge_faces, bottom_z, top_z)
+
     return WorkerBSupplement(
         solid_shell_count=solid_shell_count,
         free_shell_count=free_shell_count,
@@ -385,7 +639,7 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
         interior_z_planes=[plane for plane in planes if not plane.is_external_cap],
         outer_cylinders=outer_cylinders,
         non_z_cylindrical_face_count=non_z_cylinders,
-        raw_holes=[_hole_observation(group, solids, bottom_z, top_z) for group in hole_walls],
+        raw_holes=raw_holes,
     )
 
 

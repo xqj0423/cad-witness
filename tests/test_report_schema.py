@@ -1464,3 +1464,61 @@ def test_unverified_hole_entry_cannot_claim_a_source_index():
                 worker_a_hole_index=0, worker_b_hole_index=1)
     with pytest.raises(ValueError, match="unmeasured check item"):
         _serialize(data, binding)
+
+
+def test_pure_v01_report_omits_recessed_defaults_and_stays_bidirectional_compatible():
+    import subprocess
+
+    data, binding = _two_hole_data()
+    # Explicitly populate default recessed keys on dict-backed raw_holes to verify stripping.
+    for raw in _worker_b(data)["supplement"]["raw_holes"]:
+        raw.update(outer_diameter_mm=None, recess_depth_mm=None, recess_face_count=0, semi_angle_deg=None)
+
+    report = VerificationReport.model_validate(data)
+    serialized = json.loads(serialize_report_json(report, spec_binding=binding))
+
+    pos_recess = {"expected_angle_deg", "actual_angle_deg", "delta_angle_deg", "angle_tolerance_deg"}
+    dia_recess = {
+        "expected_outer_diameter_mm",
+        "actual_outer_diameter_mm",
+        "delta_outer_diameter_mm",
+        "outer_diameter_tolerance_mm",
+    }
+    raw_recess = {"outer_diameter_mm", "recess_depth_mm", "recess_face_count", "semi_angle_deg"}
+
+    for hole in serialized["checks"]["hole_positions"]["holes"]:
+        assert pos_recess.isdisjoint(hole)
+    for hole in serialized["checks"]["hole_diameters"]["holes"]:
+        assert dia_recess.isdisjoint(hole)
+    for raw in serialized["worker_diagnostics"]["worker_b"]["observation"]["supplement"]["raw_holes"]:
+        assert raw_recess.isdisjoint(raw)
+
+    jsonschema.validate(serialized, _REPORT_SCHEMA)
+    validate_report_strict(VerificationReport.model_validate(serialized), spec_binding=binding)
+
+    # Also verify BatchVerificationReport strips non-recessed defaults identically.
+    batch = BatchVerificationReport(
+        deterministic=True,
+        verdict=Verdict.PASS,
+        exit_code=0,
+        counts=summarize_batch([report])[1],
+        reports=[report],
+    )
+    batch_serialized = json.loads(serialize_report_json(batch, spec_bindings=[binding]))
+    batch_raw = batch_serialized["reports"][0]["worker_diagnostics"]["worker_b"]["observation"]["supplement"][
+        "raw_holes"
+    ]
+    for raw in batch_raw:
+        assert raw_recess.isdisjoint(raw)
+
+    repo_root = Path(__file__).parents[1]
+    proc = subprocess.run(
+        ["git", "-C", str(repo_root), "show", "58e267d:schemas/report.v0.1.schema.json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if proc.returncode == 0:
+        frozen_v01_schema = json.loads(proc.stdout)
+        jsonschema.validate(serialized, frozen_v01_schema)

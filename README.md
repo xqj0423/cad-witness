@@ -1,16 +1,18 @@
-# CAD Witness v0.1.0
+# CAD Witness v0.2.0
 
 CAD Witness verifies a delivered STEP model against an engineering specification. It runs offline after installation and produces a JSON report with measured evidence, a verdict, and SHA-256 bindings to the two inputs.
 
 ## What it checks
 
 1. **Dimensions.** Rectangular envelope or circular-flange outer diameter, and part thickness.
-2. **Hole positions.** Hole count, positions, missing and extra holes, and the depth and opening side of flat-bottom blind holes.
-3. **Hole diameters.** Individual diameters, including supported split cylindrical faces.
+2. **Hole positions.** Hole count and XY positions, opening side, blind-hole and counterbore depth, and countersink included angle.
+3. **Hole diameters.** Individual diameters, including the pilot and outer diameters of recessed holes. Supported cylindrical and conical walls can span multiple faces.
 4. **Topology.** Solid count, shell closure, free shells, orphan faces, and specified face or edge counts.
 5. **Solid validity.** OCCT B-Rep validity checks, positive volume, and closed shells.
 
-v0.1 covers rectangular plates and circular flanges in millimeters, with an explicit coordinate system and through or flat-bottom blind holes along ±Z. A `PASS` applies only to the specified checks and tolerances. Overall design correctness, structural strength, manufacturability, assembly fit, and GD&T compliance remain outside its scope. Optional items omitted from the spec are marked `not_verified`.
+The verifier covers rectangular plates and circular flanges in millimeters with an explicit coordinate system. It checks through holes, flat-bottom blind holes, counterbores, and countersinks along ±Z. Counterbores and countersinks require a coaxial through pilot and can open from either side. Side and angled holes outside the supported axis tolerance are unsupported.
+
+A `PASS` applies only to the specified local geometry checks and tolerances. Overall design correctness, structural strength, manufacturability, assembly fit, and GD&T compliance remain outside its scope. Optional items omitted from the spec are marked `not_verified`.
 
 Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses. CAD Witness makes no claim of independent geometry kernels, SolidWorks compatibility, or native SolidWorks editability.
 
@@ -57,8 +59,8 @@ Use [the example batch manifest](examples/batch.json). Its `step` and `spec` pat
 
 Exit codes are `0` for `PASS`, `1` for `FAIL`, `2` for `INPUT_ERROR`, `3` for `UNSUPPORTED`, and `4` for `INTERNAL_ERROR`. Use the per-part reports to identify the cause of a nonzero batch exit.
 
-## Performance and acceptance
+## v0.2 validation
 
-The Stage 5 Windows comparison measured a median of about 6.6 seconds for a cold single-part invocation. The historical public R2 acceptance recorded an in-batch per-part median of about 0.2 seconds. A persistent worker for separate requests is planned for v0.2.
+The v0.2 audit matched expected results for 224/224 public frozen cases, 21/21 adversarial cases, and 6/6 SolidWorks-exported STEP fixtures. The full test suite passed all 562 tests. The 56 held-out cases were not rerun for v0.2.
 
-See the [release notes](RELEASE_NOTES.md) for the measured comparison and the frozen acceptance results. See the [third-party notices](THIRD-PARTY-NOTICES) for dependencies and calibration credits, and the [license](LICENSE) for the CAD Witness software.
+See the [release notes](RELEASE_NOTES.md) for the validation breakdown and the [changelog](CHANGELOG.md) for changes by version. See the [third-party notices](THIRD-PARTY-NOTICES) for dependencies and calibration credits, and the [license](LICENSE) for the CAD Witness software.

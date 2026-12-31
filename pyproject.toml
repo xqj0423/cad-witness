@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cad-witness"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Independent STEP geometric verification engine for AI CAD workflows."
 readme = "README.md"
 license = "Apache-2.0"
@@ -31,6 +31,9 @@ cad-witness = "cad_witness.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "cad_witness.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -292,3 +292,60 @@ def test_deep_specs_return_a_structured_nesting_limit_error(suffix):
     with pytest.raises(SpecValidationError, match="exceeds maximum nesting depth") as exc:
         parse_spec_bytes(("[" * 5000 + "]" * 5000).encode(), suffix=suffix)
     assert exc.value.code == "SPEC_PARSE_ERROR"
+
+
+def test_countersink_angle_tolerance_null_follows_default_and_schema_parity():
+    node = _SPEC_SCHEMA["$defs"]["HoleSpec"]["properties"]["angle_tolerance_deg"]
+    assert "type" not in node and "minimum" not in node and "maximum" not in node
+    assert node["default"] is None
+    assert node["anyOf"] == _SPEC_SCHEMA["$defs"]["HoleSpec"]["properties"]["depth_tolerance_mm"]["anyOf"]
+
+    base = _valid_rect_spec()
+    base["hole_tolerances"]["angle_deg"] = 0.5
+    base["holes"] = [
+        {
+            "id": "H1",
+            "kind": "countersink",
+            "x_mm": 20.0,
+            "y_mm": 30.0,
+            "axis": "+Z",
+            "diameter_mm": 8.0,
+            "countersink_diameter_mm": 14.0,
+            "countersink_angle_deg": 90.0,
+            "opening": "+Z",
+            "angle_tolerance_deg": None,
+        }
+    ]
+    spec = parse_spec_bytes(json.dumps(base).encode())
+    assert spec.effective_angle_tolerance(spec.holes[0]) == 0.5
+    jsonschema.validate(base, _SPEC_SCHEMA)
+
+    no_default = copy.deepcopy(base)
+    del no_default["hole_tolerances"]["angle_deg"]
+    with pytest.raises(SpecValidationError):
+        parse_spec_bytes(json.dumps(no_default).encode())
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(no_default, _SPEC_SCHEMA)
+
+    for other_kind, extra in (
+        ("through", {}),
+        ("blind", {"depth_mm": 5.0, "opening": "+Z"}),
+        ("counterbore", {"counterbore_diameter_mm": 14.0, "counterbore_depth_mm": 4.0, "opening": "+Z"}),
+    ):
+        wrong = copy.deepcopy(base)
+        wrong["holes"] = [
+            {
+                "id": "H1",
+                "kind": other_kind,
+                "x_mm": 20.0,
+                "y_mm": 30.0,
+                "axis": "+Z",
+                "diameter_mm": 8.0,
+                "angle_tolerance_deg": None,
+                **extra,
+            }
+        ]
+        with pytest.raises(SpecValidationError):
+            parse_spec_bytes(json.dumps(wrong).encode())
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(wrong, _SPEC_SCHEMA)

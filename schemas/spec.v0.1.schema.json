@@ -195,7 +195,7 @@
             }
           ],
           "default": null,
-          "description": "Symmetric ± tolerance on rectangular plate bbox/length/width (required for rectangular_plate).",
+          "description": "Symmetric \u00b1 tolerance on rectangular plate bbox/length/width (required for rectangular_plate).",
           "title": "Envelope Mm"
         },
         "outer_diameter_mm": {
@@ -210,11 +210,11 @@
             }
           ],
           "default": null,
-          "description": "Symmetric ± tolerance on flange outer diameter (required for circular_flange).",
+          "description": "Symmetric \u00b1 tolerance on flange outer diameter (required for circular_flange).",
           "title": "Outer Diameter Mm"
         },
         "thickness_mm": {
-          "description": "Symmetric ± tolerance on plate/flange thickness.",
+          "description": "Symmetric \u00b1 tolerance on plate/flange thickness.",
           "maximum": 1.7976931348623157e+308,
           "minimum": 0,
           "title": "Thickness Mm",
@@ -414,10 +414,139 @@
               "opening"
             ]
           }
+        },
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "counterbore_diameter_mm"
+                  ]
+                },
+                {
+                  "required": [
+                    "counterbore_depth_mm"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "counterbore"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "counterbore_depth_mm": {
+                "exclusiveMinimum": 0,
+                "maximum": 1.7976931348623157e+308,
+                "minimum": -1.7976931348623157e+308,
+                "type": "number"
+              },
+              "counterbore_diameter_mm": {
+                "exclusiveMinimum": 0,
+                "maximum": 1.7976931348623157e+308,
+                "minimum": -1.7976931348623157e+308,
+                "type": "number"
+              },
+              "opening": {
+                "enum": [
+                  "+Z",
+                  "-Z"
+                ]
+              }
+            },
+            "required": [
+              "counterbore_diameter_mm",
+              "counterbore_depth_mm",
+              "opening"
+            ]
+          }
+        },
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "countersink_diameter_mm"
+                  ]
+                },
+                {
+                  "required": [
+                    "countersink_angle_deg"
+                  ]
+                },
+                {
+                  "required": [
+                    "angle_tolerance_deg"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "countersink"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "countersink_angle_deg": {
+                "exclusiveMinimum": 0,
+                "maximum": 1.7976931348623157e+308,
+                "minimum": -1.7976931348623157e+308,
+                "type": "number"
+              },
+              "countersink_diameter_mm": {
+                "exclusiveMinimum": 0,
+                "maximum": 1.7976931348623157e+308,
+                "minimum": -1.7976931348623157e+308,
+                "type": "number"
+              },
+              "opening": {
+                "enum": [
+                  "+Z",
+                  "-Z"
+                ]
+              }
+            },
+            "required": [
+              "countersink_diameter_mm",
+              "countersink_angle_deg",
+              "opening"
+            ]
+          }
         }
       ],
-      "description": "Single expected cylindrical hole entry.\n\nv0.1 supports ±Z vertical through holes and flat-bottom blind holes.",
+      "description": "Single expected vertical hole, including unreleased recessed through holes.",
       "properties": {
+        "angle_tolerance_deg": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Angle Tolerance Deg"
+        },
         "axis": {
           "description": "Declared bore axis: +Z or -Z.",
           "enum": [
@@ -426,6 +555,67 @@
           ],
           "title": "Axis",
           "type": "string"
+        },
+        "counterbore_depth_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Counterbore Depth Mm"
+        },
+        "counterbore_diameter_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Counterbore Diameter Mm"
+        },
+        "countersink_angle_deg": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 180,
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Countersink Angle Deg"
+        },
+        "countersink_diameter_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1.7976931348623157e+308,
+              "minimum": -1.7976931348623157e+308,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Countersink Diameter Mm"
         },
         "depth_mm": {
           "anyOf": [
@@ -455,7 +645,7 @@
             }
           ],
           "default": null,
-          "description": "Optional per-hole blind depth tolerance override in mm (>= 0).",
+          "description": "Optional per-hole blind or counterbore depth tolerance override in mm (>= 0).",
           "title": "Depth Tolerance Mm"
         },
         "diameter_mm": {
@@ -489,10 +679,11 @@
           "type": "string"
         },
         "kind": {
-          "description": "Hole type: 'through' or flat-bottom 'blind'.",
           "enum": [
             "through",
-            "blind"
+            "blind",
+            "counterbore",
+            "countersink"
           ],
           "title": "Kind",
           "type": "string"
@@ -511,7 +702,7 @@
             }
           ],
           "default": null,
-          "description": "Cap side where a blind hole opens ('+Z' or '-Z'; required for kind='blind').",
+          "description": "Opening side of a blind hole or the larger end of a recessed hole.",
           "title": "Opening"
         },
         "position_tolerance_mm": {
@@ -557,8 +748,23 @@
     },
     "HoleTolerancesSpec": {
       "additionalProperties": false,
-      "description": "Default explicit hole tolerances in mm applied when per-hole overrides are omitted.",
+      "description": "Default explicit hole tolerances applied when per-hole overrides are omitted.",
       "properties": {
+        "angle_deg": {
+          "anyOf": [
+            {
+              "maximum": 1.7976931348623157e+308,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Included countersink angle tolerance in degrees.",
+          "title": "Angle Deg"
+        },
         "depth_mm": {
           "anyOf": [
             {
@@ -571,11 +777,11 @@
             }
           ],
           "default": null,
-          "description": "Symmetric ± blind hole depth tolerance in mm (>= 0; required when blind holes exist without per-hole depth_tolerance_mm).",
+          "description": "Symmetric \u00b1 blind or counterbore depth tolerance in mm (>= 0; required when these holes exist without per-hole depth_tolerance_mm).",
           "title": "Depth Mm"
         },
         "diameter_mm": {
-          "description": "Symmetric ± hole diameter tolerance in mm (>= 0).",
+          "description": "Symmetric \u00b1 hole diameter tolerance in mm (>= 0).",
           "maximum": 1.7976931348623157e+308,
           "minimum": 0,
           "title": "Diameter Mm",
@@ -960,13 +1166,27 @@
           "holes": {
             "items": {
               "if": {
-                "properties": {
-                  "kind": {
-                    "const": "blind"
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "blind"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "counterbore"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
                   }
-                },
-                "required": [
-                  "kind"
                 ]
               },
               "then": {
@@ -979,6 +1199,64 @@
                 },
                 "required": [
                   "depth_tolerance_mm"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "hole_tolerances": {
+              "properties": {
+                "angle_deg": {
+                  "maximum": 1.7976931348623157e+308,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "angle_deg"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hole_tolerances"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "holes": {
+            "items": {
+              "if": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "const": "countersink"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "properties": {
+                  "angle_tolerance_deg": {
+                    "maximum": 1.7976931348623157e+308,
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "angle_tolerance_deg"
                 ]
               }
             }
@@ -1024,7 +1302,7 @@
         }
       ],
       "default": null,
-      "description": "Default hole tolerances (position_mm, diameter_mm, optional depth_mm)."
+      "description": "Default hole tolerances (position_mm, diameter_mm, optional depth_mm and angle_deg)."
     },
     "holes": {
       "description": "Complete expected hole table. Must be explicit ([] for zero holes).",
