@@ -1462,6 +1462,10 @@ def _strip_v01_default_raw_hole_fields(report_data: dict[str, Any]) -> None:
         if not isinstance(entry, dict):
             continue
         obs = (entry.get("worker_diagnostics") or {}).get("worker_b", {}).get("observation")
+        # The closed-world surface manifest is a wire-only observation field:
+        # stage 1 keeps it out of the frozen v0.1 report schema and payload.
+        if isinstance(obs, dict):
+            (obs.get("supplement") or {}).pop("surface_manifest", None)
         raw_holes = (obs.get("supplement") or {}).get("raw_holes") if isinstance(obs, dict) else None
         if not isinstance(raw_holes, list):
             continue
@@ -1739,7 +1743,18 @@ def export_report_json_schema() -> dict[str, Any]:
     })
     for observation in (WorkerAObservation, WorkerBObservation):
         component = observation.model_json_schema()
-        schema["$defs"].update(component.pop("$defs", {}))
+        components = component.pop("$defs", {})
+        # The closed-world surface manifest is wire-only for stage 1: drop it
+        # from the frozen v0.1 report schema so the schema stays unchanged.
+        for name in ("SurfaceManifest", "SurfaceGroup", "SurfaceSignature", "FaceObservation"):
+            components.pop(name, None)
+        supplement = component.get("properties", {}).get("supplement")
+        if supplement:
+            supplement_ref = supplement.get("$ref", "").rsplit("/", 1)[-1]
+            supplement_def = components.get(supplement_ref) or schema["$defs"].get(supplement_ref)
+            if supplement_def is not None:
+                supplement_def.get("properties", {}).pop("surface_manifest", None)
+        schema["$defs"].update(components)
         schema["$defs"][observation.__name__] = component
     diagnostic_checks = []
     for worker, observation in ((WORKER_NAMES["worker_a"], WorkerAObservation), (WORKER_NAMES["worker_b"],
