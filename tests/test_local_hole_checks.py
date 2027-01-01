@@ -88,10 +88,11 @@ def test_rounded_plate_hole_inventory(tmp_path, actual, expected, code):
 @pytest.mark.parametrize("variant", ["r6_intersection", "r6_slot", "r6_boss", "extra_convex"])
 def test_unresolved_geometry_never_approves_whole_part(tmp_path, variant):
     report = _run(*_fixture(tmp_path, variant))
-    assert report["exit_code"] != 0
-    assert report["checks"]["dimensions"]["status"] != "pass"
-    if variant in {"r6_intersection", "r6_slot"}:
-        assert report["checks"]["hole_positions"]["status"] != "pass"
+    assert report["exit_code"] == 3
+    assert report["verdict"] == "UNSUPPORTED"
+    assert report["checks"]["dimensions"]["status"] == "unsupported"
+    assert report["checks"]["hole_positions"]["status"] == "unsupported"
+    assert report["checks"]["hole_diameters"]["status"] == "unsupported"
 
 
 def test_round_plate_report_revalidation_refuses_ineligible_evidence(tmp_path):
