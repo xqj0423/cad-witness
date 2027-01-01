@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Added the MCP Registry ownership marker and `server.json` metadata for CAD Witness. Verification semantics are unchanged.
+
 ## 0.4.1
 
 - Closed a false PASS for notched plates with the same bounding box as a declared rectangle: both end caps must be true four-corner axis-aligned rectangles for dimensions to PASS.

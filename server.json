@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xqj0423/cad-witness",
+  "title": "CAD Witness",
+  "description": "Verify exported STEP geometry against a declared spec; PASS, FAIL or UNSUPPORTED with evidence.",
+  "version": "0.5.1",
+  "repository": {
+    "url": "https://github.com/xqj0423/cad-witness",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "cad-witness",
+      "version": "0.5.1",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--from",
+          "value": "cad-witness[mcp]==0.5.1"
+        },
+        {
+          "type": "positional",
+          "value": "cad-witness-mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

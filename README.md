@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.xqj0423/cad-witness -->
 # CAD Witness
 
 CAD Witness verifies only the local geometry that the engineering specification declares for a delivered STEP model, covering dimensions, hole positions, hole diameters, topology, and solid validity. Hole checks are limited to ±Z. It runs offline after installation and produces a JSON report with measured evidence, a verdict, and SHA-256 bindings to the two inputs.
@@ -202,7 +203,7 @@ A `PASS` proves the five base checks and, when the specification sets `"complete
 
 ## GitHub Action
 
-Use the v0.5.0 Action on Windows and Linux runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
+Use the v0.5.1 Action on Windows and Linux runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
 
 ```yaml
 name: Verify delivered STEP
@@ -218,7 +219,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: xqj0423/cad-witness@v0.5.0
+      - uses: xqj0423/cad-witness@v0.5.1
         with:
           spec-path: demo/counterbore/plate_4x_counterbore.spec.json
           step-path: demo/counterbore/plate_cb10_depth5.step
