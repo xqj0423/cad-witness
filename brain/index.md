@@ -10,3 +10,5 @@ public-safe. Update this index whenever a note is added or removed.
   checked, what a PASS does and does not claim, exit codes.
 - [Release gates](codebase/release-gates.md) — approval gate and the
   PyPI trusted-publisher lesson from the v0.3.1 release.
+- [MCP wrapper](codebase/mcp-wrapper.md) — stdio adapter scope, optional
+  extra, raw-argument validation, serialization, and stdio tests.
