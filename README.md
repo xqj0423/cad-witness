@@ -1,6 +1,10 @@
 # CAD Witness
 
-CAD Witness verifies a delivered STEP model against an engineering specification. It runs offline after installation and produces a JSON report with measured evidence, a verdict, and SHA-256 bindings to the two inputs.
+CAD Witness verifies only the local geometry that the engineering specification declares for a delivered STEP model, covering dimensions, hole positions, hole diameters, topology, and solid validity. Hole checks are limited to ±Z. It runs offline after installation and produces a JSON report with measured evidence, a verdict, and SHA-256 bindings to the two inputs.
+
+## Why this exists
+
+Of the 27 controlled error cases in [brep-witness-bench](https://github.com/xqj0423/brep-witness-bench), checking volume alone missed 14 (51.9%). Checking volume and bounding box still missed 12 (44.4%). These are aggregate miss rates from a self-built, controlled sample set, not a public benchmark.
 
 ## Motor Flange Closed-Loop Example
 
@@ -27,12 +31,31 @@ This is limited to complete through-holes clear of the corners; blind holes, cou
 
 Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses. CAD Witness makes no claim of independent geometry kernels, SolidWorks compatibility, or native SolidWorks editability.
 
+If you get an `UNSUPPORTED` verdict, open an issue using the [unsupported geometry template](https://github.com/xqj0423/cad-witness/issues/new?template=unsupported-geometry.yml).
+
 ## Install
 
 Install from PyPI in a Python 3.12+ environment:
 
 ```sh
 pip install cad-witness
+```
+
+### Reproduce a FAIL
+
+Clone the repository to verify the committed motor flange with hole H2 shifted 2 mm radially outward.
+
+```sh
+git clone https://github.com/xqj0423/cad-witness.git
+cd cad-witness
+cad-witness verify examples/motor-flange-closed-loop/artifacts/01_flange_defective.step --spec examples/motor-flange-closed-loop/specs/motor_flange_100x15_6x8_pcd80.spec.json
+```
+
+The command returns `FAIL` with exit code `1`. The output includes these lines.
+
+```text
+  - hole_positions: fail
+    * hole H2 [fail]: position | H2: signed XY deviation X +1 mm, Y +1.73205080757 mm. move X -1 mm and Y -1.73205080757 mm to nominal
 ```
 
 ### Install from source
