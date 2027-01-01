@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Added the optional stdio MCP server `cad-witness-mcp` with `verify_step`, `get_capabilities`, and the `cad-witness://spec-schema` resource; install with `pip install "cad-witness[mcp]"`.
+- MCP results reuse the existing verification reports without changing the five checks, tolerances, or verdict semantics: `PASS` still covers only the five declared checks, and `UNSUPPORTED` never equals `PASS`.
+- MCP tool calls are serialized in one server process, while each verification still runs the isolated worker subprocesses; the core install remains unchanged.
+- The platform CI matrix collects 623 tests per runner, including 10 real stdio MCP tests. The 56 held-out cases were not rerun.
+
 ## 0.3.1
 
 - Added Linux support for the CLI and GitHub Action, with full package checks and four Action self-tests on Windows and Linux.

@@ -1,10 +1,10 @@
-# CAD Witness v0.3.1 release notes
+# CAD Witness v0.4.0 release notes
 
-In a Windows or Linux job, check out your repository and add `uses: xqj0423/cad-witness@v0.3.1` with `spec-path` and `step-path` for one part or `manifest-path` for a batch.
+Use the optional stdio MCP server `cad-witness-mcp` from an agent loop to verify a delivered STEP model with `verify_step`, `get_capabilities`, and the `cad-witness://spec-schema` resource; install it with `pip install "cad-witness[mcp]"`.
 
-The first installation can take several minutes. The Action uses pip's download cache on subsequent runs. Deeply nested JSON specifications now report `SPEC_PARSE_ERROR` consistently across platforms.
+A `PASS` proves only the five declared checks under the supplied specification and tolerances; geometry omitted from the specification is not verified, and `UNSUPPORTED` never equals `PASS`. CAD Witness only verifies the delivered STEP file and does not edit it.
 
-The package metadata and Trusted Publishing workflow are ready for the first PyPI release. After publication, install the CLI with `pip install cad-witness`.
+Install the CLI and GitHub Action with `pip install cad-witness`. In a Windows or Linux job, add `uses: xqj0423/cad-witness@v0.4.0` with `spec-path` and `step-path` for one part or `manifest-path` for a batch.
 
 | Input | Default | Purpose |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ The package metadata and Trusted Publishing workflow are ready for the first PyP
 
 ## Validation
 
-- Each supported runner collects 609 tests. The Action self-test covers a conforming part under a path containing spaces and Chinese characters, a nonconforming part rejected by default, a missing STEP file, and a nonconforming part allowed with its report uploaded and downloaded for comparison.
+- Each supported runner collects 623 tests, including 10 real stdio MCP tests for tool discovery, PASS/FAIL/UNSUPPORTED results, inline specs, report writing, input errors, concurrency, stdout purity, clean shutdown, and the missing-extra entry point. The Action self-test covers a conforming part under a path containing spaces and Chinese characters, a nonconforming part rejected by default, a missing STEP file, and a nonconforming part allowed with its report uploaded and downloaded for comparison.
 - The 56 held-out cases were not rerun.
 
-See the [README](README.md#github-action) for a complete workflow example and the [changelog](CHANGELOG.md) for changes by version.
+See the [README](README.md) for MCP and GitHub Action usage and the [changelog](CHANGELOG.md) for changes by version.
