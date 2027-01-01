@@ -69,12 +69,13 @@ jobs:
           } finally {
             Pop-Location
           }
-      - name: Install quality tools
+      - name: Install quality tools and MCP extra
         id: quality_tools
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $python = Join-Path (Join-Path $env:CHECK_ROOT 'wheel-venv') $env:VENV_PYTHON
-          uv --no-config pip install --python $python --constraint requirements.lock.txt pytest ruff
+          $wheel = (Get-ChildItem (Join-Path $env:CHECK_ROOT 'dist') -File -Filter '*.whl').FullName
+          uv --no-config pip install --python $python --constraint requirements.lock.txt pytest ruff "${wheel}[mcp]"
           uv --no-config pip check --python $python
       - name: Lint
         run: |
