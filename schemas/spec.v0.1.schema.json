@@ -1271,6 +1271,16 @@
       "$ref": "#/$defs/ComparisonPolicySpec",
       "description": "Explicit comparison boundary rule and float guard."
     },
+    "completeness": {
+      "default": "open",
+      "description": "Surface completeness mode. 'open' preserves the five-check contract and records completeness as not_verified; 'closed' accounts every observed surface against the derivable specification.",
+      "enum": [
+        "open",
+        "closed"
+      ],
+      "title": "Completeness",
+      "type": "string"
+    },
     "coordinate_system": {
       "$ref": "#/$defs/CoordinateSystemSpec",
       "description": "Explicit right-handed coordinate system and datum definition."

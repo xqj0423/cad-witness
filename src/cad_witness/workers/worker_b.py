@@ -477,7 +477,15 @@ def _pkg_versions() -> dict[str, str]:
     return versions
 
 
-def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
+def _surface_manifest(shape: Any, digest: str):
+    """Collect the optional per-face observation for closed completeness."""
+    from ..surface_signature import build_manifest
+    from .face_scan import scan_faces
+
+    return build_manifest(scan_faces(shape), observed_step_sha256=digest)
+
+
+def _run_ocp_supplement(shape: Any, *, step_digest: str = "") -> WorkerBSupplement:
     from OCP.BRep import BRep_Tool
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepGProp import BRepGProp
@@ -622,6 +630,11 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
     if any(h.kind == "unclassified" for h in raw_holes):
         raw_holes = _join_recesses(hole_walls, raw_holes, transitions, edge_faces, bottom_z, top_z)
 
+    try:
+        manifest = _surface_manifest(shape, step_digest)
+    except Exception:
+        manifest = None
+
     return WorkerBSupplement(
         solid_shell_count=solid_shell_count,
         free_shell_count=free_shell_count,
@@ -640,6 +653,7 @@ def _run_ocp_supplement(shape: Any) -> WorkerBSupplement:
         outer_cylinders=outer_cylinders,
         non_z_cylindrical_face_count=non_z_cylinders,
         raw_holes=raw_holes,
+        surface_manifest=manifest,
     )
 
 
@@ -762,7 +776,7 @@ def _inspect(step_path: Path, digest: str, versions: dict[str, str]) -> WorkerBO
     try:
         if os.environ.get("CAD_WITNESS_TEST_FAULT_B") == "supplement":
             raise RuntimeError("injected supplement fault")
-        supplement = _run_ocp_supplement(shape)
+        supplement = _run_ocp_supplement(shape, step_digest=digest)
     except Exception as exc:
         return WorkerBOutput(
             status="error", step_schema=schema, step_length_unit=unit, error_code="WORKER_B_SUPPLEMENT_EXCEPTION",

@@ -532,6 +532,13 @@ class SpecificationV01(BaseModel):
         default=None,
         description="Default hole tolerances (position_mm, diameter_mm, optional depth_mm and angle_deg).",
     )
+    completeness: Literal["open", "closed"] = Field(
+        default="open",
+        description=(
+            "Surface completeness mode. 'open' preserves the five-check contract and records completeness "
+            "as not_verified; 'closed' accounts every observed surface against the derivable specification."
+        ),
+    )
     topology: TopologySpec = Field(
         default_factory=TopologySpec,
         description="Topology expectations (solid_count defaults to 1 if omitted).",
@@ -627,6 +634,10 @@ class SpecificationV01(BaseModel):
     def effective_angle_tolerance(self, hole: HoleSpec) -> float | None:
         if hole.kind != "countersink":
             return None
+        return self.effective_axis_tolerance(hole)
+
+    def effective_axis_tolerance(self, hole: HoleSpec) -> float | None:
+        """Resolve the closed-world hole axis tolerance in degrees."""
         if hole.angle_tolerance_deg is not None:
             return hole.angle_tolerance_deg
         return self.hole_tolerances.angle_deg if self.hole_tolerances else None

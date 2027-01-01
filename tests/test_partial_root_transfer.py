@@ -71,11 +71,15 @@ def test_real_partial_root_transfer_reports_one_of_two_roots_and_unsupported(tmp
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=90)
     assert result.returncode == 3, result.stderr
     data = json.loads(result.stdout)
-    schema_path = Path(__file__).parents[1] / "schemas/report.v0.1.schema.json"
+    schema_path = Path(__file__).parents[1] / "schemas/report.v0.2.schema.json"
     Draft202012Validator(json.loads(schema_path.read_bytes())).validate(data)
     validate_report_strict(VerificationReport.model_validate(data), spec_binding=load_spec_binding(spec))
     assert data["verdict"] == "UNSUPPORTED"
-    assert all(item["status"] == "unsupported" for item in data["checks"].values())
+    assert all(
+        data["checks"][name]["status"] == "unsupported"
+        for name in ("dimensions", "hole_positions", "hole_diameters", "topology", "solid_validity")
+    )
+    assert data["checks"]["completeness"]["status"] == "not_verified"
     for key, path in (("step", partial), ("spec", spec)):
         assert data["inputs"][f"{key}_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     diagnostic = data["worker_diagnostics"]["worker_b"]

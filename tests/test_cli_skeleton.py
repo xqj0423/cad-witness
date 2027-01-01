@@ -333,7 +333,12 @@ def test_worker_b_supplement_error_is_unsupported_and_a_observation_survives(val
     assert report["worker_diagnostics"]["worker_b"]["status"] == "error"
     assert report["worker_diagnostics"]["worker_b"]["exit_code"] == 0
     assert report["worker_diagnostics"]["worker_a"]["observation"]["outline"]["planes_z"] == [0, 10]
-    assert all(c["status"] == "unsupported" for c in report["checks"].values())
+    assert all(
+        c["status"] == "unsupported"
+        for name, c in report["checks"].items()
+        if name != "completeness"
+    )
+    assert report["checks"]["completeness"]["status"] == "not_verified"
     assert main(args) == 3
     console = capsys.readouterr()
     assert "during Worker B supplement" in console.out

@@ -17,7 +17,7 @@ from cad_witness.engine import load_spec_binding
 from cad_witness.report_schema import BatchVerificationReport, VerificationReport, validate_report_strict
 
 _REPORT_VALIDATOR = Draft202012Validator(json.loads(
-    (Path(__file__).resolve().parents[1] / "schemas" / "report.v0.1.schema.json").read_bytes()
+    (Path(__file__).resolve().parents[1] / "schemas" / "report.v0.2.schema.json").read_bytes()
 ))
 
 

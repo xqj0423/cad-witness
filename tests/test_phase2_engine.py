@@ -19,7 +19,13 @@ def test_holeless_plate_passes_all_checks_and_serializes(tmp_path):
     report = verify_step(step, spec, deterministic=True)
     result = json.loads(serialize_report_json(report, spec_binding=load_spec_binding(spec)))
     assert result["exit_code"] == 0
-    assert all(check["status"] == "pass" for check in result["checks"].values())
+    assert all(
+        check["status"] == "pass"
+        for name, check in result["checks"].items()
+        if name != "completeness"
+    )
+    assert result["checks"]["completeness"]["status"] == "not_verified"
+    assert result["checks"]["completeness"]["mode"] == "open"
     assert result["checks"]["topology"]["measured"]["unique_edge_count"] == 12
 
 
@@ -241,7 +247,12 @@ def test_distinguishes_wireframe_open_topology_and_unsupported_surfaces(tmp_path
     if variant in {"open_shell", "free_face"}:
         assert result["checks"]["topology"]["status"] == result["checks"]["solid_validity"]["status"] == "fail"
     if variant == "wire":
-        assert all(check["status"] == "unsupported" for check in result["checks"].values())
+        assert all(
+            check["status"] == "unsupported"
+            for name, check in result["checks"].items()
+            if name != "completeness"
+        )
+        assert result["checks"]["completeness"]["status"] == "not_verified"
 
 
 @pytest.mark.parametrize("axis", [(0.001, 0, 1), (0.258819045, 0, 0.965925826), (1, 0, 0)])
@@ -400,7 +411,7 @@ def test_executable_mixed_batch_retains_exact_case_verdicts(tmp_path):
     report = json.loads(proc.stdout)
     assert [case["exit_code"] for case in report["reports"]] == [0, 1, 2, 3]
     assert report["counts"] == dict(total=4, passed=1, failed=1, input_errors=1, unsupported=1, internal_errors=0)
-    assert len(report["reports"][2]["checks"]) == 5
+    assert len(report["reports"][2]["checks"]) == 6
     assert all(check["status"] == "not_run" for check in report["reports"][2]["checks"].values())
 
 

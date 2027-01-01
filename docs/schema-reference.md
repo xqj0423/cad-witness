@@ -2,7 +2,7 @@
 
 Machine-readable JSON Schemas (Draft 2020-12) are exported at:
 - `schemas/spec.v0.1.schema.json`
-- `schemas/report.v0.1.schema.json`
+- `schemas/report.v0.2.schema.json` (current report schema; `report.v0.1.schema.json` remains frozen for old reports)
 
 ## 1. Specification v0.1 (`spec.v0.1.schema.json`)
 
@@ -23,6 +23,7 @@ Machine-readable JSON Schemas (Draft 2020-12) are exported at:
   - `topology.require_closed_shell`: is fixed to `true`.
   - `topology.face_count` / `topology.edge_count`: omitted (`null`) by default -> marked `not_verified` (measured counts appear when available). Do **not** set on split-face equivalence specimens.
   - `comparison_policy.float_guard_mm`: exactly `1e-9` mm (`closed_interval`).
+  - `completeness`: `"open"` (default, preserves the five-check contract and records completeness as `not_verified`) or `"closed"` (adds closed-world surface accounting as the sixth check, sourced only from Worker B).
 
 
 ### Recessed through holes
@@ -147,25 +148,25 @@ Draft 2020-12 enforces field presence, branch exclusions, value ranges, canonica
 
 ---
 
-## 2. Report v0.1 (`report.v0.1.schema.json`)
+## 2. Report v0.2 (`report.v0.2.schema.json`)
 
 Every single-part report contains:
-- `schema_version`: `"0.1"`
+- `schema_version`: `"0.2"`
 - `deterministic`: `bool` (`--deterministic` sets `timing_ms=null` and `worker_diagnostics.*.elapsed_ms=null`, ensuring byte-for-byte identical UTF-8 JSON across repeated runs)
 - `tool_version` & `dependency_versions` (`python`, `cadparts-witness`, `brep-witness-bench`, `cadquery-ocp`, `build123d`, `nanocct`, `pydantic`, `jsonschema`, `PyYAML`, `scipy`)
 - `policy`: `boundary_rule`, `float_guard_mm` (`1e-9`), `float_guard_note`, `dual_source_conflict_threshold_mm` (`0.001`)
 - `inputs`: privacy-safe filename labels (no absolute paths), `step_sha256`, `spec_sha256`, `part_id`, `step_schema`, `step_length_unit`
 - `verdict` (`PASS` | `FAIL` | `UNSUPPORTED` | `INPUT_ERROR` | `INTERNAL_ERROR`) & matching `exit_code` (`0` | `1` | `2` | `3` | `4`)
-- `checks`: all five structured checks (`dimensions`, `hole_positions`, `hole_diameters`, `topology`, `solid_validity`); `topology.measured` records observed face count and unique edge count when available, with `edge_occurrence_count` for the upstream explorer count
+- `checks`: the five base structured checks (`dimensions`, `hole_positions`, `hole_diameters`, `topology`, `solid_validity`) plus `completeness`. `topology.measured` records observed face count and unique edge count when available, with `edge_occurrence_count` for the upstream explorer count. `completeness` records `mode` (`open`/`closed`), `status`, the single-source Worker B declaration (`observation_source`, `source_limitation`), `unaccounted_groups` (surface type, area, centroid, bounding box), `unaccounted_area_mm2`, the applied thresholds (`gate_mm2`, `threshold_abs_mm2`, `threshold_rel`), tiny-face aggregate statistics, deficit evidence, ambiguity reasons, and the four whole-part interval comparisons. In `open` mode it is `not_verified` with empty evidence; in `closed` mode it participates in the overall verdict.
 - `unverified_items`, `unverified_warnings`, `limitations`
-- `worker_diagnostics`: `worker_a` and `worker_b` (`ran`, `status`, `exit_code`, `timed_out`, `stderr_sha256`, `error_summary`, `elapsed_ms`, `observed_step_sha256`, `observation`)
+- `worker_diagnostics`: `worker_a` and `worker_b` (`ran`, `status`, `exit_code`, `timed_out`, `stderr_sha256`, `error_summary`, `elapsed_ms`, `observed_step_sha256`, `observation`). Worker B's `supplement.surface_manifest` is included in the report as completeness evidence; it is the sole observation source for the completeness check.
 - `errors` & `summary_text`
 
 A formal non-input-error report is bound to the parsed spec and its exact input-byte digest. `derive_spec_expectations` yields canonical dimension, hole and topology expectations for a verifier. `serialize_report_json` verifies the independent binding and requires an index-aligned binding list for a batch. Exact Decimal raw-delta checks and comparisons to the bound spec run in Python. JSON Schema validates the report structure and constraints expressible within the document.
 
 Worker B's report observation has separate `inspection` and `supplement` objects. Measurements refer to this observation of the same STEP bytes. A measured hole finding supplies independent Worker A and Worker B indices when a source has multiple candidates. Index zero may be implicit for a single candidate. Position and diameter entries for the same nominal hole must refer to the same pair. A recorded failure requires a measurement outside its acceptance rule or a documented missing or extra feature. A check that did not run carries no geometry findings.
 
-For recessed holes, `hole_diameters` retains `expected_mm`, `actual_mm`, `delta_mm` and `tolerance_mm` for the pilot. The larger diameter uses `expected_outer_diameter_mm`, `actual_outer_diameter_mm`, `delta_outer_diameter_mm` and `outer_diameter_tolerance_mm`. The `hole_positions` entry records XY and opening, plus the existing depth fields for a counterbore or `expected_angle_deg`, `actual_angle_deg`, `delta_angle_deg` and `angle_tolerance_deg` for a countersink. The cone half-angle is compared with half the specified full angle and half its tolerance. Reports use full angles and signed scalar deltas (actual minus expected). For non-recessed (`through` / `blind`) holes, serialization omits the default (`null`/`0`) recessed-only fields (`expected_angle_deg`, `actual_angle_deg`, `delta_angle_deg`, `angle_tolerance_deg` on `HolePositionEvidence`; `expected_outer_diameter_mm`, `actual_outer_diameter_mm`, `delta_outer_diameter_mm`, `outer_diameter_tolerance_mm` on `HoleDiameterEvidence`; and `outer_diameter_mm`, `recess_depth_mm`, `recess_face_count`, `semi_angle_deg` on non-recessed `RawHoleObservation`), preserving strict bidirectional compatibility of pure v0.1 reports with the frozen v0.1 `report.v0.1.schema.json`.
+For recessed holes, `hole_diameters` retains `expected_mm`, `actual_mm`, `delta_mm` and `tolerance_mm` for the pilot. The larger diameter uses `expected_outer_diameter_mm`, `actual_outer_diameter_mm`, `delta_outer_diameter_mm` and `outer_diameter_tolerance_mm`. The `hole_positions` entry records XY and opening, plus the existing depth fields for a counterbore or `expected_angle_deg`, `actual_angle_deg`, `delta_angle_deg` and `angle_tolerance_deg` for a countersink. The cone half-angle is compared with half the specified full angle and half its tolerance. Reports use full angles and signed scalar deltas (actual minus expected). For non-recessed (`through` / `blind`) holes, serialization omits the default (`null`/`0`) recessed-only fields (`expected_angle_deg`, `actual_angle_deg`, `delta_angle_deg`, `angle_tolerance_deg` on `HolePositionEvidence`; `expected_outer_diameter_mm`, `actual_outer_diameter_mm`, `delta_outer_diameter_mm`, `outer_diameter_tolerance_mm` on `HoleDiameterEvidence`; and `outer_diameter_mm`, `recess_depth_mm`, `recess_face_count`, `semi_angle_deg` on non-recessed `RawHoleObservation`). Report schema v0.2 is the current contract; strict validation recomputes completeness from the bound specification and raw Worker B observation so fabricated completeness evidence cannot pass.
 
 In Worker B’s `supplement.raw_holes`, recessed holes additionally record `outer_diameter_mm`, `recess_depth_mm`, `recess_face_count`, and (for `countersink`) `semi_angle_deg`. `face_count` counts the pilot cylinder faces and `recess_face_count` counts the wider cylinder or cone faces (omitted on serialized ordinary holes, defaulting to zero in the model). Split recess walls must share an axis and axial limits, match the same radii at both ends, and cover one complete turn without gaps or overlaps. Counterbore shoulders may be a single annular planar face or coplanar, same-normal-sign planar patches connected across linear seams that together form two complete concentric circular rims. Each shoulder rim must adjoin the corresponding wall. Cone patches must also be connected and share a half-angle.
 

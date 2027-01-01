@@ -24,6 +24,7 @@ from .constants import (
     SAME_SOURCE_CAP_ALIGNMENT_TOL_MM,
     is_measured_z_axis,
 )
+from .surface_signature import SurfaceManifest as SurfaceManifest
 
 
 def outer_cylinder_matches_external_caps(
@@ -457,6 +458,7 @@ class WorkerBSupplement(BaseModel):
     external_cap_thickness_mm: float | None = None
     external_cap_planes: list[CapPlaneInfo] = Field(default_factory=list)
     interior_z_planes: list[CapPlaneInfo] = Field(default_factory=list)
+    surface_manifest: SurfaceManifest | None = None
 
 
     @model_validator(mode="after")

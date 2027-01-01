@@ -71,10 +71,15 @@ Inputs:
   error and states that the report was not written.
 
 Result semantics:
-- PASS only proves the five declared checks (dimensions, hole_positions, hole_diameters,
-  topology, solid_validity) under the explicit tolerances in the supplied specification.
+- PASS proves the five base checks (dimensions, hole_positions, hole_diameters, topology,
+  solid_validity) under the explicit tolerances in the supplied specification.
   Geometry omitted from the specification is not verified, and unsupported geometry or
   checks never count as PASS.
+- completeness is the sixth check slot. With the default completeness="open" spec field,
+  completeness is not_verified and the verdict uses only the five base checks. With
+  completeness="closed", completeness also gates PASS by accounting every observed surface
+  against the derivable specification; a FAIL there dominates an UNSUPPORTED base check.
+  Completeness is single-source: it uses only Worker B (brep-witness-bench / cadquery-ocp).
 - Call this tool before delivery, apply repairs from repair_hints to the model, and call
   verify_step again to re-verify.
 - CAD Witness only verifies the delivered STEP file; it does not edit STEP geometry.
@@ -91,8 +96,8 @@ Output:
 """.strip()
 
 _CAPABILITIES_DESCRIPTION = (
-    "Return the CAD Witness MCP wrapper version, the five declared checks, verdict-to-exit-code mapping, "
-    "known limitations, and the specification schema version."
+    "Return the CAD Witness MCP wrapper version, the six check slots (five base checks plus completeness), "
+    "verdict-to-exit-code mapping, known limitations, and the specification schema version."
 )
 
 _CHECK_CAPABILITIES: tuple[tuple[str, str], ...] = (
@@ -116,12 +121,22 @@ _CHECK_CAPABILITIES: tuple[tuple[str, str], ...] = (
         "solid_validity",
         "OCCT B-Rep validity, strictly positive volume, and closed shells.",
     ),
+    (
+        "completeness",
+        "Optional closed-world surface accounting from the Worker B surface manifest; spec completeness=open "
+        "(default) records not_verified, completeness=closed adds the check to the verdict.",
+    ),
 )
 
 _CAPABILITY_LIMITATIONS: tuple[str, ...] = (
-    "PASS covers only the five declared checks under the explicit coordinate system and tolerances; "
-    "design correctness, strength, manufacturability, assembly fit, GD&T compliance, and native CAD "
+    "PASS covers only the declared checks under the explicit coordinate system and tolerances; "
+    "in the default completeness=open mode the sixth check is not_verified and PASS covers only the "
+    "five base checks, while completeness=closed also requires the completeness check to pass. "
+    "Design correctness, strength, manufacturability, assembly fit, GD&T compliance, and native CAD "
     "editability are outside scope.",
+    "The completeness check is single-source: it reads only the Worker B (brep-witness-bench / cadquery-ocp) "
+    "surface manifest; Worker A cannot expose the full face list. closed mode is UNSUPPORTED when derivation, "
+    "the manifest, or unambiguous assignment is unavailable.",
     "Supported holes are restricted to the ±Z axis within the angular tolerance; side or angled holes are UNSUPPORTED.",
     "Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses; "
     "this is cross-pipeline corroboration, not two independent geometry kernels.",
@@ -232,6 +247,7 @@ def _check_entries(checks: FiveChecks) -> tuple[tuple[str, Any], ...]:
         ("hole_diameters", checks.hole_diameters),
         ("topology", checks.topology),
         ("solid_validity", checks.solid_validity),
+        ("completeness", checks.completeness),
     )
 
 
@@ -279,6 +295,32 @@ def _build_failures(report: VerificationReport) -> list[FailureInfo]:
                         issue_kind=getattr(hole, "issue_kind", None),
                         summary=summary,
                     ))
+        elif check_name == "completeness":
+            if check.status == CheckStatus.FAIL:
+                for group in check.unaccounted_groups:
+                    failures.append(FailureInfo(
+                        check=check_name,
+                        item_id=f"group_{group.group_index}",
+                        issue_kind="unaccounted_surface",
+                        summary=(
+                            f"{group.surface_type} surface area {group.area_mm2:g} mm^2 is unaccounted"
+                        ),
+                    ))
+                for interval in check.intervals:
+                    if interval.status == CheckStatus.FAIL:
+                        failures.append(FailureInfo(
+                            check=check_name,
+                            item_id=interval.name,
+                            issue_kind="outside_interval",
+                            summary=f"{interval.name} measurement is outside the conservative interval",
+                        ))
+                if not check.unaccounted_groups and not any(
+                    interval.status == CheckStatus.FAIL for interval in check.intervals
+                ):
+                    failures.append(FailureInfo(
+                        check=check_name, item_id=None, issue_kind="unaccounted_surface",
+                        summary=_safe_text(check.reason) or "completeness failed",
+                    ))
         else:
             for item in check.items:
                 if item.status == CheckStatus.FAIL:
@@ -317,7 +359,7 @@ def _build_unsupported(report: VerificationReport) -> list[UnsupportedInfo]:
                         item_id=hole.hole_id,
                         reason=reason,
                     ))
-        else:
+        elif check_name != "completeness":
             for item in check.items:
                 if item.status == CheckStatus.UNSUPPORTED:
                     reason = _safe_text(item.detail) or _safe_text(check.reason) or "unsupported"
@@ -536,7 +578,9 @@ def _best_effort_inputs(
 def _not_run_checks(summary: str) -> list[CheckSummary]:
     return [
         CheckSummary(name=name, status="not_run", summary=summary)
-        for name in ("dimensions", "hole_positions", "hole_diameters", "topology", "solid_validity")
+        for name in (
+            "dimensions", "hole_positions", "hole_diameters", "topology", "solid_validity", "completeness",
+        )
     ]
 
 
