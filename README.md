@@ -31,7 +31,7 @@ This is limited to complete through-holes clear of the corners; blind holes, cou
 
 Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses. CAD Witness makes no claim of independent geometry kernels, SolidWorks compatibility, or native SolidWorks editability.
 
-If you get an `UNSUPPORTED` verdict, open an issue using the [unsupported geometry template](.github/ISSUE_TEMPLATE/unsupported-geometry.yml).
+If you get an `UNSUPPORTED` verdict, open an issue using the [unsupported geometry template](https://github.com/xqj0423/cad-witness/issues/new?template=unsupported-geometry.yml).
 
 ## Install
 
@@ -43,16 +43,17 @@ pip install cad-witness
 
 ### Reproduce a FAIL
 
-From the repository root, verify the committed motor flange with hole H2 shifted 2 mm radially outward.
+Clone the repository to verify the committed motor flange with hole H2 shifted 2 mm radially outward.
 
 ```sh
+git clone https://github.com/xqj0423/cad-witness.git
+cd cad-witness
 cad-witness verify examples/motor-flange-closed-loop/artifacts/01_flange_defective.step --spec examples/motor-flange-closed-loop/specs/motor_flange_100x15_6x8_pcd80.spec.json
 ```
 
-The output includes these lines.
+The command returns `FAIL` with exit code `1`. The output includes these lines.
 
 ```text
-CAD Witness v0.4.0 | Verdict: FAIL (exit 1)
   - hole_positions: fail
     * hole H2 [fail]: position | H2: signed XY deviation X +1 mm, Y +1.73205080757 mm. move X -1 mm and Y -1.73205080757 mm to nominal
 ```
