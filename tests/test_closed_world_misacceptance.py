@@ -22,6 +22,8 @@ Acceptance contract:
     internal_cavity       FAIL 1
     pocket_coplanar_boss  UNSUPPORTED 3
     wavy_bbox             UNSUPPORTED 3
+    small_pit             UNSUPPORTED 3
+    fine_chamfer          UNSUPPORTED 3
   The stage 2A mis-PASS xfail for chamfered_corners is replaced by a formal
   closed-mode FAIL assertion.
 """
@@ -243,7 +245,7 @@ def probe_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture(scope="module")
 def cli_matrix(probe_dir: Path) -> dict[tuple[str, str], dict]:
     results: dict[tuple[str, str], dict] = {}
-    for mode, variants in (("open", ORIGINAL_VARIANTS), ("closed", VARIANTS)):
+    for mode, variants in (("open", VARIANTS), ("closed", VARIANTS)):
         spec = probe_dir / f"shared.{mode}.spec.json"
         for variant in variants:
             step = probe_dir / f"{variant}.step"
@@ -331,6 +333,8 @@ def test_chamfered_corners_closed_fails_overriding_unsupported_dimensions(cli_ma
     ("internal_cavity", "FAIL", 1),
     ("pocket_coplanar_boss", "UNSUPPORTED", 3),
     ("wavy_bbox", "UNSUPPORTED", 3),
+    ("small_pit", "UNSUPPORTED", 3),
+    ("fine_chamfer", "UNSUPPORTED", 3),
 ])
 def test_open_default_preserves_original_five_check_verdicts(
     cli_matrix, variant: str, expected_verdict: str, expected_exit: int,
