@@ -47,6 +47,7 @@ from .observations import (
     WorkerAObservation,
     WorkerBObservation,
     recess_agrees,
+    rectangular_cap_profiles,
 )
 from .privacy import redact_local_text
 from .spec_schema import SpecificationV01
@@ -557,19 +558,56 @@ def _report_observations(
     return tuple(observations)
 
 
+def eligible_hole_pairs(
+    inputs: InputProvenance, diagnostics: Mapping[str, WorkerDiagnostic],
+    a: WorkerAObservation | None, b: WorkerBObservation | None,
+):
+    """Shared fail-closed admission for generated and revalidated hole findings."""
+    from .matching import HoleMatchingError, reconcile_holes
+
+    if (inputs.step_length_unit != "mm" or not re.fullmatch(SHA256_PATTERN, inputs.step_sha256 or "")
+            or any(label not in diagnostics or diagnostics[label].status != "ok"
+                   or not diagnostics[label].ran or diagnostics[label].timed_out
+                   or diagnostics[label].exit_code != 0
+                   or diagnostics[label].observed_step_sha256 != inputs.step_sha256 for label in WORKER_NAMES)):
+        raise HoleMatchingError("Hole checks require complete same-STEP worker evidence in mm")
+    if (a is None or b is None or not a.valid or not b.inspection.topology_valid
+            or not b.supplement.all_shells_closed or b.inspection.volume_mm3 <= 0
+            or a.solids != 1 or b.inspection.solid_count != 1):
+        raise HoleMatchingError("Dual-source geometry checks require one valid, closed solid")
+    if b.supplement.non_z_cylindrical_face_count:
+        raise HoleMatchingError("Measured cylindrical axis exceeds the supported Z angular threshold")
+    if b.has_unsupported_surfaces:
+        raise HoleMatchingError(
+            "Unsupported STEP surface or cone without a complete coaxial countersink and through pilot"
+        )
+    # A reported surface census must account for every cylinder, even if an
+    # upstream partial-arc list was dropped. Old typed reports need not carry a
+    # census for supported outlines, but unknown outlines cannot use that fallback.
+    counts = b.inspection.surface_type_counts
+    if counts is None and not a.outline.profiles:
+        raise HoleMatchingError("Unknown exterior requires a complete cylindrical surface census")
+    if counts is not None:
+        cylindrical_faces = sum(h.face_count + (h.recess_face_count if h.kind == "counterbore" else 0)
+                                for h in b.supplement.raw_holes)
+        cylindrical_faces += sum(wall.face_count for wall in b.supplement.outer_cylinders)
+        if counts.get("cylinder", 0) != cylindrical_faces:
+            raise HoleMatchingError("Cylindrical surface census does not match the classified walls")
+    partial_exterior = any(not wall.is_full_360 or not wall.continuous_cap_to_cap
+                           for wall in b.supplement.outer_cylinders)
+    if (b.has_unresolved_fillet_arcs or partial_exterior) and not b.isolated_exterior_arcs(a):
+        raise HoleMatchingError("Observed fillet arcs are outside the supported hole verification scope")
+    return reconcile_holes(a.holes, b.supplement.raw_holes)
+
+
 def _reliable_hole_count(inputs: InputProvenance, diagnostics: Mapping[str, WorkerDiagnostic]) -> int | None:
-    if not all(label in diagnostics and diagnostics[label].status == "ok" for label in WORKER_NAMES):
-        return None
+    from .matching import HoleMatchingError
+
     a, b = _report_observations(inputs, diagnostics)
-    if (
-        a is not None and b is not None and a.valid and b.inspection.topology_valid
-        and b.supplement.all_shells_closed and b.inspection.volume_mm3 > 0
-        and not b.has_unsupported_surfaces and not b.has_unresolved_fillet_arcs
-        and a.solids == b.inspection.solid_count == 1 and b.supplement.non_z_cylindrical_face_count == 0
-        and a.counts[0] == b.counts[0]
-    ):
-        return a.counts[0]
-    return None
+    try:
+        return len(eligible_hole_pairs(inputs, diagnostics, a, b))
+    except HoleMatchingError:
+        return None
 
 
 def _has_reliable_zero_hole_observations(
@@ -1298,6 +1336,20 @@ def _validate_report_structure(report: VerificationReport | BatchVerificationRep
             _validate_pass_evidence(report, a, b)
         _validate_local_pass_evidence(report.checks, a, b)
         _validate_item_evidence(report.checks, a, b)
+        # Existing per-item validation checks raw indices, values and correspondence;
+        # admission additionally prevents a forged result from bypassing the engine gate.
+        if (positions.status in {CheckStatus.PASS, CheckStatus.FAIL}
+                or checks.hole_diameters.status in {CheckStatus.PASS, CheckStatus.FAIL}
+                or positions.actual_count is not None
+                or any(h.status in {CheckStatus.PASS, CheckStatus.FAIL}
+                       for h in positions.holes + checks.hole_diameters.holes)):
+            eligible_hole_pairs(report.inputs, report.worker_diagnostics, a, b)
+        if checks.dimensions.status == CheckStatus.PASS:
+            _require(a is not None and b is not None and not b.has_unresolved_fillet_arcs,
+                     "Passing dimensions require supported exterior evidence")
+            if any(item.name == "length_x" for item in checks.dimensions.items):
+                _require(rectangular_cap_profiles(a.outline) and not b.supplement.outer_cylinders,
+                         "Passing rectangular dimensions require four straight, axis-aligned cap edges")
 
 
 def validate_report_strict(

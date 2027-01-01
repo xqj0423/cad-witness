@@ -162,6 +162,37 @@ class WorkerAOutline(UpstreamObservation):
     regions: list[list[Count]] | None = None
 
 
+def rectangular_cap_profiles(outline: WorkerAOutline) -> bool:
+    """Certify an axis-aligned four-sided cap, not just its bounding box."""
+    profiles = outline.profiles or []
+    if outline.planes_z is None or len(profiles) != 2:
+        return False
+    boxes = []
+    tol = SAME_SOURCE_CAP_ALIGNMENT_TOL_MM
+    for profile in profiles:
+        points = profile.vertices or []
+        if profile.type != "polygon" or len(points) != 4:
+            return False
+        xs, ys = zip(*points, strict=True)
+        lo_x, hi_x, lo_y, hi_y = min(xs), max(xs), min(ys), max(ys)
+        if hi_x - lo_x <= tol or hi_y - lo_y <= tol:
+            return False
+        corners = set()
+        for x, y in points:
+            side_x = 0 if abs(x - lo_x) <= tol else 1 if abs(x - hi_x) <= tol else None
+            side_y = 0 if abs(y - lo_y) <= tol else 1 if abs(y - hi_y) <= tol else None
+            if side_x is None or side_y is None:
+                return False
+            corners.add((side_x, side_y))
+        if len(corners) != 4 or any(
+            (abs(x - nx) <= tol) == (abs(y - ny) <= tol)
+            for (x, y), (nx, ny) in zip(points, points[1:] + points[:1], strict=True)
+        ):
+            return False
+        boxes.append((lo_x, lo_y, hi_x, hi_y))
+    return all(abs(a - b) <= tol for a, b in zip(*boxes, strict=True))
+
+
 class WorkerAObservation(UpstreamObservation):
     solids: Count
     valid: bool
@@ -515,6 +546,55 @@ class WorkerBObservation(BaseModel):
                 for count, radius, length, side in supported_walls
             )
             for arc in arcs
+        )
+
+    def isolated_exterior_arcs(self, a: WorkerAObservation) -> bool:
+        """Narrow evidence for local bores only; never certifies a rounded outline.
+
+        Admit only a simple extrusion with four distinct convex quarter walls and
+        fully accounted vertical through holes. Unknown/mixed partial surfaces,
+        recesses, and cutouts stay on the existing unsupported path.
+        """
+        i, s = self.inspection, self.supplement
+        arcs, walls = i.fillet_arcs or [], s.outer_cylinders
+        low, high = s.exact_bbox_min_mm, s.exact_bbox_max_mm
+        if a.outline.profiles or low is None or high is None or len(arcs) != 4 or len(walls) != 4:
+            return False
+        counts = i.surface_type_counts or {}
+        if counts.get("plane") != 6 or counts.get("cylinder") != 4 + sum(h.face_count for h in s.raw_holes):
+            return False
+        if any(h.kind != "through" or not h.is_full_360 or not h.continuous_axial_wall for h in s.raw_holes):
+            return False
+        tol = SAME_SOURCE_CAP_ALIGNMENT_TOL_MM
+        radius = walls[0].radius_mm
+        height = high[2] - low[2]
+        if not 0 < 2 * radius < min(high[0] - low[0], high[1] - low[1]) or height <= 0:
+            return False
+        centers = {(x, y) for x in (low[0] + radius, high[0] - radius)
+                   for y in (low[1] + radius, high[1] - radius)}
+        for wall in walls:
+            candidates = {center for center in centers if math.dist(center, wall.center_xy_mm) <= tol}
+            if (len(candidates) != 1 or wall.face_count != 1 or wall.has_inner_cutout
+                    or not is_measured_z_axis(wall.axis) or not wall.matches_external_caps
+                    or abs(wall.z_min_mm - low[2]) > tol or abs(wall.z_max_mm - high[2]) > tol
+                    or abs(wall.radius_mm - radius) > tol
+                    or abs(wall.angular_coverage_deg - 90) > FULL_CYLINDER_MAX_GAP_DEG
+                    or not lateral_area_complete(wall.lateral_area_mm2, math.tau * radius * height / 4)):
+                return False
+            centers.difference_update(candidates)
+        if any(arc.concavity != "convex_external" or not is_measured_z_axis(arc.axis)
+               or abs(arc.radius_mm - radius) > tol or abs(arc.length_mm - height) > tol
+               or abs(arc.angular_coverage_deg - 90) > FULL_CYLINDER_MAX_GAP_DEG for arc in arcs):
+            return False
+        # Refuse a bore near/intersecting the exterior, even if a worker labels
+        # it a through-hole. This is a conservative separation test, not a
+        # tangent/outer-wire certification; rounded dimensions remain unsupported.
+        return all(
+            low[0] + hole.radius_mm + tol < hole.center_xy_mm[0] < high[0] - hole.radius_mm - tol
+            and low[1] + hole.radius_mm + tol < hole.center_xy_mm[1] < high[1] - hole.radius_mm - tol
+            and all(math.dist(hole.center_xy_mm, wall.center_xy_mm) > hole.radius_mm + radius + tol
+                    for wall in walls)
+            for hole in s.raw_holes
         )
 
     def topology_values(self) -> dict[str, int | bool]:
