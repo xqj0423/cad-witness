@@ -1726,6 +1726,9 @@ def format_text_summary(report: VerificationReport) -> str:
 def export_report_json_schema() -> dict[str, Any]:
     """Export JSON Schema (Draft 2020-12 compatible) for VerificationReport v0.2."""
     schema = VerificationReport.model_json_schema()
+    # Reports include the running version, and the schema is shared across releases.
+    schema["properties"]["tool_version"].pop("default")
+    schema["required"].insert(0, "tool_version")
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     schema["$id"] = "https://cad-witness.local/schemas/report.v0.2.schema.json"
     def fields(**properties: Any) -> dict[str, Any]:

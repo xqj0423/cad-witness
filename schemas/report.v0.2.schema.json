@@ -8436,7 +8436,6 @@
       "title": "Timing Ms"
     },
     "tool_version": {
-      "default": "0.4.1",
       "title": "Tool Version",
       "type": "string"
     },
@@ -8472,6 +8471,7 @@
     }
   },
   "required": [
+    "tool_version",
     "inputs",
     "verdict",
     "exit_code",

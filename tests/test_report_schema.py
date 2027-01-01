@@ -12,6 +12,7 @@ import pytest
 from pydantic import ValidationError
 from test_spec_schema import _valid_flange_spec, _valid_rect_spec
 
+from cad_witness import __version__
 from cad_witness.constants import CheckStatus, ExitCode, Verdict
 from cad_witness.report_schema import (
     PASS_DEPENDENCIES,
@@ -133,8 +134,15 @@ def test_deterministic_json_is_byte_identical_and_validates_schema() -> None:
     s1 = serialize_report_json(r1, spec_binding=_rect_binding())
     s2 = serialize_report_json(r2, spec_binding=_rect_binding())
     assert s1.encode("utf-8") == s2.encode("utf-8")
-    assert _REPORT_SCHEMA == export_report_json_schema()
-    jsonschema.validate(instance=json.loads(s1), schema=_REPORT_SCHEMA)
+    schema = export_report_json_schema()
+    assert _REPORT_SCHEMA == schema
+    assert "default" not in schema["properties"]["tool_version"]
+    data = json.loads(s1)
+    assert data["tool_version"] == __version__
+    jsonschema.validate(instance=data, schema=schema)
+    del data["tool_version"]
+    with pytest.raises(jsonschema.ValidationError, match="'tool_version' is a required property"):
+        jsonschema.validate(instance=data, schema=schema)
 
 
 _REPORT_SCHEMA = json.loads((Path(__file__).parents[1] / "schemas/report.v0.2.schema.json").read_text(encoding="utf-8"))
