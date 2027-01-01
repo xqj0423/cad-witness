@@ -1,0 +1,35 @@
+name: Unsupported geometry
+description: Report geometry that CAD Witness returns as UNSUPPORTED.
+body:
+  - type: textarea
+    id: geometry
+    attributes:
+      label: What geometry did you encounter?
+    validations:
+      required: true
+  - type: textarea
+    id: expected-check
+    attributes:
+      label: What did you expect CAD Witness to check?
+    validations:
+      required: true
+  - type: input
+    id: part-source
+    attributes:
+      label: Where did the part come from in your workflow?
+      placeholder: AI-generated, SolidWorks export, CadQuery, etc.
+    validations:
+      required: true
+  - type: textarea
+    id: version-command-output
+    attributes:
+      label: What version and command did you run, and what was the full output?
+      description: Include the cad-witness version, the exact command, and its complete output.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: step-and-spec
+    attributes:
+      label: Can you attach the STEP and spec files?
+      description: If the files are confidential, describe the geometry and leave the files out.
