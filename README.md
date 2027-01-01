@@ -77,6 +77,50 @@ cad-witness verify --batch examples/batch.json --json --deterministic
 
 Exit codes are `0` for `PASS`, `1` for `FAIL`, `2` for `INPUT_ERROR`, `3` for `UNSUPPORTED`, and `4` for `INTERNAL_ERROR`. Use the per-part reports to identify the cause of a nonzero batch exit.
 
+## MCP server (stdio)
+
+The optional MCP wrapper exposes verification to MCP clients over stdio. It is a thin adapter over `verify_step`: it runs the same five checks, returns the same verdicts and exit codes, and never edits STEP files.
+
+Install the optional dependency:
+
+```sh
+pip install "cad-witness[mcp]"
+```
+
+This installs the `cad-witness-mcp` entry point. If the optional `mcp` dependency is missing, the entry point prints an install hint to stderr and exits nonzero.
+
+Generic MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "cad-witness": {
+      "command": "cad-witness-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+Use the absolute path to the executable when it is not on `PATH`. The server uses stdio only: JSON-RPC on stdout, diagnostics on stderr. Tool paths may be Windows or POSIX paths. Relative paths resolve against the server process's current working directory, so absolute paths are recommended.
+
+Tools and resources:
+
+- `verify_step(step_path, spec_path=None, spec_json=None, deterministic=False, worker_timeout_s=None, include_full_report=False, report_output_path=None)` verifies one delivered STEP model against exactly one of `spec_path` or inline `spec_json`. It returns structured fields including `verdict`, `exit_code`, `summary_text`, per-check summaries, failures, unsupported items, unverified items, errors, input filenames and SHA-256 hashes, and `repair_hints`. Set `include_full_report=True` to attach the full report object. When `report_output_path` is supplied, the canonical JSON report is written atomically and must not alias an input file; otherwise no report file is written.
+- `get_capabilities()` reports the wrapper version, the five checks, verdict-to-exit-code mapping, limitations, and spec schema version.
+- Resource `cad-witness://spec-schema` returns the current specification JSON Schema.
+
+Example agent loop:
+
+1. Export the current model to STEP.
+2. Call `verify_step` before delivery.
+3. On `FAIL`, apply the reported `repair_hints` (for example, the signed `delta_x_mm` / `delta_y_mm` for a hole position) to the model, export STEP again, and call `verify_step` to re-verify.
+4. Repeat until `PASS`, or stop for human review on `UNSUPPORTED` or `INPUT_ERROR`.
+
+Each verification call takes seconds because it starts isolated OCCT worker subprocesses; the first call in a server process is slower than later calls. Calls within one server process are serialized, one verification at a time.
+
+A `PASS` proves only the five declared checks under the supplied specification and tolerances. Geometry omitted from the specification is not verified, and `UNSUPPORTED` never equals `PASS`. The wrapper only reads the STEP file and optionally writes a report; it does not edit STEP files.
+
 ## GitHub Action
 
 Use the v0.3.1 Action on Windows and Linux runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.

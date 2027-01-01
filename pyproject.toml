@@ -40,9 +40,13 @@ dev = [
     "pytest>=8.0.0",
     "ruff>=0.4.0",
 ]
+mcp = [
+    "mcp>=2.4.1,<2.5",
+]
 
 [project.scripts]
 cad-witness = "cad_witness.cli:main"
+cad-witness-mcp = "cad_witness.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

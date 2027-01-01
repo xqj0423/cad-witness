@@ -97,7 +97,10 @@ def inspect_wheel(wheel: Path, project: Path) -> None:
         assert tags["Tag"] == "py3-none-any" and tags["Root-Is-Purelib"] == "true"
         entry_points = configparser.ConfigParser()
         entry_points.read_string(archive.read(f"{dist_info}/entry_points.txt").decode("utf-8"))
-        assert dict(entry_points["console_scripts"]) == {NAME: "cad_witness.cli:main"}
+        assert dict(entry_points["console_scripts"]) == {
+            NAME: "cad_witness.cli:main",
+            "cad-witness-mcp": "cad_witness.mcp_server:main",
+        }
 
     print(f"{wheel.name} SHA-256 {sha256(wheel)}")
     print(f"Verified {len(names)} wheel entries, RECORD digests, dependencies, and both license files.")
@@ -140,6 +143,15 @@ def smoke(project: Path, out: Path) -> None:
     help_text = checked(str(cli), "--help", cwd=out)
     assert "verify" in help_text
     print(help_text, end="")
+    mcp_cli = Path(sys.executable).with_name("cad-witness-mcp.exe" if sys.platform == "win32" else "cad-witness-mcp")
+    missing_extra = subprocess.run(
+        [str(mcp_cli)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    assert missing_extra.returncode != 0
+    assert missing_extra.stdout == ""
+    assert "pip install" in missing_extra.stderr and "cad-witness[mcp]" in missing_extra.stderr
+    assert "Traceback" not in missing_extra.stderr
+    print(f"cad-witness-mcp without extra exited {missing_extra.returncode}: {missing_extra.stderr.strip()}")
     step, spec = out / "box.step", out / "box.json"
     checked(sys.executable, "-BIc", STEP_GENERATOR, str(step), cwd=out)
     spec.write_text(json.dumps({
