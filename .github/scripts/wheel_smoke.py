@@ -122,6 +122,7 @@ def smoke(project: Path, out: Path) -> None:
     from jsonschema import Draft202012Validator
 
     import cad_witness
+    from cad_witness.constants import REPORT_SCHEMA_VERSION
     from cad_witness.engine import load_spec_binding
     from cad_witness.report_schema import VerificationReport, validate_report_strict
 
@@ -177,7 +178,9 @@ def smoke(project: Path, out: Path) -> None:
     )
     (out / "report.json").write_bytes(report_raw.encode("utf-8"))
     report = json.loads(report_raw)
-    schema = json.loads((project / "schemas/report.v0.1.schema.json").read_bytes())
+    assert report["schema_version"] == REPORT_SCHEMA_VERSION
+    schema_path = project / "schemas" / f"report.v{REPORT_SCHEMA_VERSION}.schema.json"
+    schema = json.loads(schema_path.read_bytes())
     Draft202012Validator.check_schema(schema)
     Draft202012Validator(schema).validate(report)
     validate_report_strict(VerificationReport.model_validate(report), spec_binding=load_spec_binding(spec))
