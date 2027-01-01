@@ -183,3 +183,7 @@ The job summary shows the verdict and the total and failed findings across all r
 CI runs the full suite (638 collected tests) and four GitHub Action self-tests on each supported runner. The self-tests cover a conforming STEP file under a path with spaces and Chinese characters, a nonconforming file, a missing input, and report upload when a mismatch is allowed. The 56 held-out cases were not rerun.
 
 See the [release notes](RELEASE_NOTES.md) for the validation breakdown and the [changelog](CHANGELOG.md) for changes by version. See the [third-party notices](THIRD-PARTY-NOTICES) for dependencies and calibration credits, and the [license](LICENSE) for the CAD Witness software.
+
+## Community
+
+CAD Witness acknowledges the [LINUX DO](https://linux.do) community, where the project is shared for discussion and feedback.
