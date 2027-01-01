@@ -254,6 +254,159 @@ w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1
 """
 )
 
+# Solid of revolution with its axis along X: outer cylinder r=8, length 40,
+# coaxial through hole r=3. Exercises non-Z cylinder canonicalisation.
+GEN_SHAFT_ALONG_X = (
+    HEADER
+    + """
+import sys, json
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+outer = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(1, 0, 0)), 8.0, 40.0).Shape()
+hole = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(-1.0, 0, 0), gp_Dir(1, 0, 0)), 3.0, 42.0).Shape()
+part = BRepAlgoAPI_Cut(outer, hole).Shape()
+w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1])
+"""
+)
+
+# The identical shaft built with both cylinder axes pointing the other way
+# (-X from the far end): construction direction differs, geometry does not.
+GEN_SHAFT_ALONG_X_REVDIR = (
+    HEADER
+    + """
+import sys, json
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+outer = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(40.0, 0, 0), gp_Dir(-1, 0, 0)), 8.0, 40.0).Shape()
+hole = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(41.0, 0, 0), gp_Dir(-1, 0, 0)), 3.0, 42.0).Shape()
+part = BRepAlgoAPI_Cut(outer, hole).Shape()
+w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1])
+"""
+)
+
+# 60x60x10 plate with a through hole whose axis is tilted 30 degrees from +Z
+# (about Y). The hole axis line passes through the plate mid-thickness anchor
+# A=(24,30,5) with direction d=(0.5,0,cos30); the tool is built from A-15d.
+GEN_TILTED_CYL_HOLE = (
+    HEADER
+    + """
+import sys, json, math
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+plate = BRepPrimAPI_MakeBox(60.0, 60.0, 10.0).Shape()
+d = gp_Dir(0.5, 0.0, math.cos(math.radians(30.0)))
+start = gp_Pnt(24.0 - 15.0 * 0.5, 30.0, 5.0 - 15.0 * math.cos(math.radians(30.0)))
+hole = BRepPrimAPI_MakeCylinder(gp_Ax2(start, d), 5.0, 30.0).Shape()
+part = BRepAlgoAPI_Cut(plate, hole).Shape()
+w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1])
+"""
+)
+
+# The identical tilted-hole plate with the tool built from A+15d along -d:
+# construction direction differs, the axis line (through A=(24,30,5)) does not.
+GEN_TILTED_CYL_HOLE_REVDIR = (
+    HEADER
+    + """
+import sys, json, math
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+plate = BRepPrimAPI_MakeBox(60.0, 60.0, 10.0).Shape()
+d = gp_Dir(-0.5, 0.0, -math.cos(math.radians(30.0)))
+start = gp_Pnt(24.0 + 15.0 * 0.5, 30.0, 5.0 + 15.0 * math.cos(math.radians(30.0)))
+hole = BRepPrimAPI_MakeCylinder(gp_Ax2(start, d), 5.0, 30.0).Shape()
+part = BRepAlgoAPI_Cut(plate, hole).Shape()
+w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1])
+"""
+)
+
+# 60x60x10 plate with a conical recess cut by a cone tilted 15 degrees from +Z
+# (about Y). Tool axis through anchor A=(24,30,6) with direction d=(sin15,0,
+# cos15); radii 6 (at A) -> 2 (at A+8d), built from A along +d.
+GEN_TILTED_CONE_RECESS = (
+    HEADER
+    + """
+import sys, json, math
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+plate = BRepPrimAPI_MakeBox(60.0, 60.0, 10.0).Shape()
+s, c = math.sin(math.radians(15.0)), math.cos(math.radians(15.0))
+tool = BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(24.0, 30.0, 6.0), gp_Dir(s, 0.0, c)), 6.0, 2.0, 8.0).Shape()
+part = BRepAlgoAPI_Cut(plate, tool).Shape()
+w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1])
+"""
+)
+
+# The identical tilted-cone plate with the tool built from the narrow top end
+# A+8d along -d: canonical cone axis/apex must come out the same.
+GEN_TILTED_CONE_RECESS_REVDIR = (
+    HEADER
+    + """
+import sys, json, math
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+plate = BRepPrimAPI_MakeBox(60.0, 60.0, 10.0).Shape()
+s, c = math.sin(math.radians(15.0)), math.cos(math.radians(15.0))
+top = gp_Pnt(24.0 + 8.0 * s, 30.0, 6.0 + 8.0 * c)
+tool = BRepPrimAPI_MakeCone(gp_Ax2(top, gp_Dir(-s, 0.0, -c)), 2.0, 6.0, 8.0).Shape()
+part = BRepAlgoAPI_Cut(plate, tool).Shape()
+w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1])
+"""
+)
+
+# Closed solid whose top face is a warped (bilinear) BSpline sheet: bottom
+# plane + four planar sides + one Geom_BSplineSurface, sewn and solidified.
+# A real solid entering the manifest, unlike the bare stage-1 sheet patch.
+GEN_BSPLINE_SOLID = (
+    HEADER
+    + """
+import sys, json
+from OCP.BRepBuilderAPI import (
+    BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon, BRepBuilderAPI_Sewing, BRepBuilderAPI_MakeSolid,
+)
+from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.collections import Array2_gp_Pnt
+from OCP.Geom import Geom_BezierSurface
+from OCP.GeomConvert import GeomConvert
+from OCP.gp import gp_Pnt
+from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+from OCP.TopoDS import TopoDS
+base = [(0.0, 0.0, 0.0), (30.0, 0.0, 0.0), (30.0, 30.0, 0.0), (0.0, 30.0, 0.0)]
+corners = [(0.0, 0.0, 8.0), (30.0, 0.0, 8.5), (30.0, 30.0, 10.0), (0.0, 30.0, 8.5)]
+poles = Array2_gp_Pnt(1, 2, 1, 2)
+poles.SetValue(1, 1, gp_Pnt(*corners[0]))
+poles.SetValue(2, 1, gp_Pnt(*corners[1]))
+poles.SetValue(1, 2, gp_Pnt(*corners[3]))
+poles.SetValue(2, 2, gp_Pnt(*corners[2]))
+top = BRepBuilderAPI_MakeFace(GeomConvert.SurfaceToBSplineSurface_s(Geom_BezierSurface(poles)), 1e-7).Face()
+poly = BRepBuilderAPI_MakePolygon(*[gp_Pnt(*p) for p in base], True)
+bottom = BRepBuilderAPI_MakeFace(poly.Wire()).Face()
+sew = BRepBuilderAPI_Sewing(1e-6)
+sew.Add(bottom)
+sew.Add(top)
+for i in range(4):
+    j = (i + 1) % 4
+    quad = BRepBuilderAPI_MakePolygon(
+        gp_Pnt(*base[i]), gp_Pnt(*base[j]), gp_Pnt(*corners[j]), gp_Pnt(*corners[i]), True)
+    sew.Add(BRepBuilderAPI_MakeFace(quad.Wire()).Face())
+sew.Perform()
+solid = BRepBuilderAPI_MakeSolid(TopoDS.Shell(sew.SewedShape())).Solid()
+assert BRepCheck_Analyzer(solid).IsValid(), 'sewn solid invalid'
+w = STEPControl_Writer(); w.Transfer(solid, STEPControl_AsIs); w.Write(sys.argv[1])
+"""
+)
+
 GENERATORS = {
     "two_parallel_plates": GEN_TWO_PARALLEL_PLATES,
     "split_hole_plate": GEN_SPLIT_HOLE_PLATE,
@@ -266,6 +419,13 @@ GENERATORS = {
     "sphere_torus_dome": GEN_SPHERE_TORUS_DOME,
     "near_parallel_planes": GEN_NEAR_PARALLEL_PLANES,
     "tiny_patch": GEN_TINY_PATCH,
+    "shaft_along_x": GEN_SHAFT_ALONG_X,
+    "shaft_along_x_revdir": GEN_SHAFT_ALONG_X_REVDIR,
+    "tilted_cyl_hole": GEN_TILTED_CYL_HOLE,
+    "tilted_cyl_hole_revdir": GEN_TILTED_CYL_HOLE_REVDIR,
+    "tilted_cone_recess": GEN_TILTED_CONE_RECESS,
+    "tilted_cone_recess_revdir": GEN_TILTED_CONE_RECESS_REVDIR,
+    "bspline_solid": GEN_BSPLINE_SOLID,
 }
 
 
