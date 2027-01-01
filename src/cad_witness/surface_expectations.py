@@ -33,7 +33,8 @@ Unsupported-derivation shapes (explicit, never guessed):
 - holes whose countersink would extend past the far cap (rejected by the
   spec schema already; re-checked here)
 - flange hole positions outside the outer radius
-- blind holes opening downward on a flange (z_min datum direction)
+- non-through holes on a circular flange (blind/counterbore/countersink);
+  their cap-area and depth coupling is not derived yet
 """
 
 from __future__ import annotations
@@ -144,6 +145,11 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
     blind = [h for h in spec.holes if h.kind == "blind"]
     counterbore = [h for h in spec.holes if h.kind == "counterbore"]
     countersink = [h for h in spec.holes if h.kind == "countersink"]
+    if spec.part_type == "circular_flange":
+        for hole in (*blind, *counterbore, *countersink):
+            raise DerivationUnsupported(
+                f"circular flange derivation supports through holes only; hole '{hole.id}' is {hole.kind}"
+            )
 
     if spec.part_type == "rectangular_plate":
         assert dims.bbox_min_mm is not None and dims.length_x_mm is not None and dims.width_y_mm is not None

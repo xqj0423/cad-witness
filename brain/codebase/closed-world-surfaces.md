@@ -1,4 +1,4 @@
-# Closed-world surface observation (stage 1, stage 2A)
+# Closed-world surface observation (stages 1, 2A, 2B)
 
 - Stage 1 adds observation only: `src/cad_witness/surface_signature.py`
   (pure Python/pydantic, OCCT-free, main-process safe) and
@@ -79,6 +79,67 @@
 - face_scan incremental cost (flange example, 9 faces, median of 5):
   ~1.0 ms inside a ~3.4 s full verify — noise; no optimisation needed
   or attempted.
-- Wiring (sixth check, report schema bump, MCP capabilities sync) is
-  deliberately deferred until dot's round-corner fix lands; this stage
-  must not touch checks.py / report_schema.py / spec schema / README.
+- Wiring was deferred in 2A until the round-corner fix landed; stage 2B
+  (below) now performs it.
+
+## Stage 2B wiring (2027-01-01)
+
+- Rebase: `feat/closed-world-surfaces` rebased cleanly (no conflicts) onto
+  `origin/main` `943863d` (contains v0.4.1 round-corner fix `c8a1914` and
+  PR #9 `4cc1651`). Stage-1 commit `34e0fb2`, stage-2A commit `fc10883`.
+- Post-rebase baseline difference: `chamfered_corners` in open mode is now
+  `UNSUPPORTED`, not 2A's `PASS`, because the base `dimensions` check
+  returns `UNSUPPORTED` ("Rectangular plate requires matching four-sided,
+  axis-aligned exterior caps"); Worker A stays ok. The acceptance table
+  records the measured post-rebase verdicts instead of rewriting the old
+  checks. The formal probe is `pocket_coplanar_boss` (the old scratch
+  `coplanar_boss` was a different construction).
+- Threshold policy (final): `max(0.5 mm2, 1e-4 x total observed area)`.
+  Deficit area is evidence only, never a decision input; only excess area
+  and unmatched observed groups are unaccounted. Measured evidence: the
+  baseline plate is unaccounted 0.0 with gate 1.3764 mm2 (relative term
+  dominates), every violation is 3.0-3240 mm2 (small pit 3.0, fine chamfer
+  20.36, chamfered corners 135.76, others 640-3240), all far above gate.
+  No systematic derivation-interval error was observed that would justify
+  keeping the old 1.0 / 2e-3 policy.
+- `completeness.py` wires the sixth check: open => `not_verified` and
+  verdict unchanged (determined by the five base checks); closed =>
+  unaccounted over gate or interval outside beyond guard => FAIL;
+  ambiguous assignment, derivation unsupported, missing manifest, Worker B
+  failure, or interval straddling the guard => UNSUPPORTED; otherwise PASS.
+  Aggregate priority still FAIL > UNSUPPORTED > PASS, and in closed mode
+  completeness FAIL dominates base UNSUPPORTED (pocket/boss/chamfered/
+  coplanar now overall FAIL).
+- Real-STEP closed acceptance (2027-01-01): baseline PASS; pocket, boss,
+  chamfered_corners, pocket_coplanar_boss, wavy_bbox, internal_cavity,
+  small_pit (1x1x0.5 top pit), fine_chamfer (0.3 mm four corners) all FAIL.
+  Open mode keeps the base verdicts (baseline PASS; pocket/boss/chamfered/
+  coplanar/wavy UNSUPPORTED; internal_cavity FAIL), completeness
+  `open/not_verified`.
+- Derivation coverage fail-closed change: circular flange non-through
+  holes (blind/counterbore/countersink) now raise `DerivationUnsupported`.
+  Reason: a real flange blind-hole STEP produced a false closed FAIL with
+  168 mm2 unaccounted cylinder; the dispatch requires that case to be
+  UNSUPPORTED. Real CLI flange blind closed => base five pass, completeness
+  unsupported, overall UNSUPPORTED (exit 3). Rectangular plate still
+  supports through/blind/counterbore/countersink.
+- Report schema bumped to v0.2 (`schemas/report.v0.2.schema.json` frozen;
+  v0.1 schema kept). `surface_manifest` is no longer stripped: it is part
+  of report evidence and schema. Completeness evidence includes mode,
+  unaccounted group details, total, gate/thresholds, tiny aggregation,
+  deficit evidence, intervals, and the single-source Worker B declaration.
+  Strict bound validation recomputes completeness from the bound spec and
+  raw Worker B observation; a forged closed PASS fails strict validation
+  (adversarial test).
+- Spec schema `0.1` adds optional `completeness` (default `open`); legacy
+  specs without it stay open. Exported frozen spec schema updated.
+- MCP `get_capabilities` / structured output expose six check slots and
+  completeness limitations; README has a completeness section with a
+  closed flange example; `docs/schema-reference.md` documents v0.2.
+- Known limitations: single-source Worker B (no dual-source cross-check);
+  derivation covers only rectangular plate and circular flange (flange
+  non-through unsupported); default open still does not verify small
+  unmodelled features; not a general quality inspection or auto-fix.
+- Verification (2027-01-01): full `pytest -q` 706 passed, 0 xfail
+  (1448.91 s); `ruff check .` clean; frozen report/spec schemas match
+  exporters byte-for-byte.

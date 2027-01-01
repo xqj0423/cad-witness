@@ -327,13 +327,16 @@ class TestMatching:
         unaccounted = sum(g.total_area_mm2 for g in result.unaccounted_observations)
         assert unaccounted == pytest.approx(900.0 + 60.0 + 60.0, rel=1e-9)
         # The top cap lost 900 mm^2 to the pocket: matched by signature but its area
-        # falls below the expected interval, and the deficit counts as unaccounted.
+        # falls below the expected interval. The deficit is retained as evidence only
+        # and never enters the unaccounted-area decision.
         top_pair = next(p for p in result.matched if p.expected_label == "top_cap")
         assert top_pair.area_out_of_band
         deficit = exp.groups[[g.label for g in exp.groups].index("top_cap")].area_mm2.low - 3900.0
         assert deficit == pytest.approx((80.0 - 2 * ENV) * (60.0 - 2 * ENV) - 3900.0, rel=1e-9)
         assert deficit > 0
-        assert result.unaccounted_area_mm2 == pytest.approx(900.0 + 60.0 + 60.0 + deficit, rel=1e-9)
+        assert top_pair.deficit_area == pytest.approx(deficit, rel=1e-9)
+        assert result.deficit_area_mm2 == pytest.approx(deficit, rel=1e-9)
+        assert result.unaccounted_area_mm2 == pytest.approx(900.0 + 60.0 + 60.0, rel=1e-9)
 
     def test_coplanar_boss_caught_by_area_excess(self) -> None:
         """A boss whose top is coplanar with the plate top merges into the
@@ -459,11 +462,11 @@ class TestMatching:
             _obs_group(3, _sig_plane((1.0, 0.0, 0.0), 80.0), 720.0),
             _obs_group(4, _sig_plane((0.0, 1.0, 0.0), 0.0), 960.0),
             _obs_group(5, _sig_plane((0.0, 1.0, 0.0), 60.0), 960.0),
-            # A single unexpected plane with 0.5 mm^2: below the 1.0 absolute gate.
+            # A single unexpected plane with 0.5 mm^2: exactly at the absolute floor.
             _obs_group(6, _sig_plane((0.0, 1.0, 0.0), 30.0), 0.5),
         ]
         result = match_surfaces(_manifest(groups), exp)
         assert result.unaccounted_area_mm2 == pytest.approx(0.5, abs=1e-9)
-        # rel * total_area (2e-3 * 12960.5) dominates the 1.0 mm^2 absolute floor here.
-        assert result.gate_mm2 == pytest.approx(2e-3 * (4800.0 + 4800.0 + 2 * 720.0 + 2 * 960.0 + 0.5), rel=1e-9)
+        # rel * total_area (1e-4 * 12960.5) dominates the 0.5 mm^2 absolute floor here.
+        assert result.gate_mm2 == pytest.approx(1e-4 * (4800.0 + 4800.0 + 2 * 720.0 + 2 * 960.0 + 0.5), rel=1e-9)
         assert result.gate_mm2 > UNACCOUNTED_AREA_ABS_MM2

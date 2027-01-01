@@ -245,6 +245,23 @@ def test_circular_required_branch_fields(field):
         jsonschema.validate(data, _SPEC_SCHEMA)
 
 
+def test_completeness_defaults_open_for_legacy_specs_and_accepts_closed():
+    data = _valid_rect_spec()
+    assert "completeness" not in data
+    legacy = parse_spec_bytes(json.dumps(data).encode())
+    assert legacy.completeness == "open"
+    jsonschema.validate(data, _SPEC_SCHEMA)
+    data["completeness"] = "closed"
+    closed = parse_spec_bytes(json.dumps(data).encode())
+    assert closed.completeness == "closed"
+    jsonschema.validate(data, _SPEC_SCHEMA)
+    data["completeness"] = "partial"
+    with pytest.raises(SpecValidationError):
+        parse_spec_bytes(json.dumps(data).encode())
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(data, _SPEC_SCHEMA)
+
+
 def test_datum_origin_is_nominal_geometry_reference():
     assert _SPEC_SCHEMA == export_spec_json_schema()
     for data in (_valid_rect_spec(), _valid_flange_spec()):

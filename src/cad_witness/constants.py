@@ -6,7 +6,7 @@ import math
 from enum import IntEnum, StrEnum
 
 SPEC_SCHEMA_VERSION = "0.1"
-REPORT_SCHEMA_VERSION = "0.1"
+REPORT_SCHEMA_VERSION = "0.2"
 SUBPROCESS_PROTOCOL_VERSION = "0.1"
 
 # Shared protocol metadata. Kept in this lightweight module so isolated workers

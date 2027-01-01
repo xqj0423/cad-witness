@@ -12,9 +12,9 @@ Matching semantics:
   per expected group; plane offset and cylinder axis-point windows come
   from the spec tolerances).
 - Then the observed group's area must lie inside the expected area
-  interval. Area outside the interval is not silently accepted: the
-  excess (above high) or deficit (below low) is recorded as unaccounted
-  area, and the group is flagged `area_out_of_band`.
+  interval. Excess above the interval is decision-bearing unaccounted
+  area. Deficit below the interval is recorded separately as evidence;
+  it never contributes to the unaccounted-area decision.
 - An unmatched observation group contributes its full area as
   unaccounted.
 - Ambiguity: if one observation group satisfies the parameter windows of
@@ -22,22 +22,19 @@ Matching semantics:
   contends for the same expected group, no assignment is made and an
   `ambiguous` reason is returned. Nothing is force-assigned.
 
-Policy constants (stage 2A: named constants only; the next stage moves
-them into spec/report):
-- UNACCOUNTED_AREA_ABS_MM2 = 1.0: absolute floor of the unaccounted-area
-  gate. One square millimetre of unexplained surface is three orders of
-  magnitude above STEP numerical noise (measured manifest aggregates
-  agree with analytic values to ~1e-9 relative) and two orders below the
-  smallest area a 0.05 mm spec tolerance could meaningfully judge.
-- UNACCOUNTED_AREA_REL = 2e-3: relative guard, matching the upstream
-  `ToleranceSpec.surface_area_rel = 2e-3` precedent in
-  brep-witness-bench. The gate is max(abs, rel * total_observed_area).
+Policy constants (stage 2B):
+- UNACCOUNTED_AREA_ABS_MM2 = 0.5: absolute floor, far above measured
+  STEP integration noise (~1e-9 relative) while catching the smallest
+  required adversarial features.
+- UNACCOUNTED_AREA_REL = 1e-4: relative guard aligned with the existing
+  cylindrical lateral-area measurement guard in observations.py. The
+  gate is max(abs, rel * total_observed_area).
 - TINY_FACE_COUNT_LIMIT = 8 and TINY_FACE_TOTAL_AREA_MM2 = 0.1: tiny
   (sliver) faces are tolerated individually, but once more than 8 of
   them appear, or their combined area exceeds 0.1 mm^2, they are no
   longer ignored and the aggregate is reported as unaccounted. 0.1 mm^2
-  is one tenth of the absolute gate, enough for manufacturing dust-scale
-  slivers while catching systematic chamfer/grinding residue.
+  is one fifth of the absolute gate, enough for numerical slivers while
+  catching systematic residue.
 """
 
 from __future__ import annotations
@@ -48,8 +45,8 @@ from dataclasses import dataclass, field
 from .surface_expectations import ExpectedGroup, WholePartExpectations
 from .surface_signature import SurfaceGroup, SurfaceManifest
 
-UNACCOUNTED_AREA_ABS_MM2: float = 1.0
-UNACCOUNTED_AREA_REL: float = 2e-3
+UNACCOUNTED_AREA_ABS_MM2: float = 0.5
+UNACCOUNTED_AREA_REL: float = 1e-4
 TINY_FACE_COUNT_LIMIT: int = 8
 TINY_FACE_TOTAL_AREA_MM2: float = 0.1
 
@@ -60,7 +57,8 @@ class MatchedPair:
     observed_group_index: int
     area_delta: float  # observed - expected midpoint (evidence only)
     area_out_of_band: bool
-    excess_area: float  # area above the interval high (>= 0)
+    excess_area: float  # above interval high: decision-bearing
+    deficit_area: float  # below interval low: evidence only
 
 
 @dataclass
@@ -69,9 +67,13 @@ class MatchResult:
     missing_expected: list[str] = field(default_factory=list)
     unaccounted_observations: list[SurfaceGroup] = field(default_factory=list)
     unaccounted_area_mm2: float = 0.0
+    deficit_area_mm2: float = 0.0
+    gate_mm2: float = 0.0
     ambiguous: list[str] = field(default_factory=list)
     tiny_flagged: bool = False
     tiny_summary: str = ""
+    tiny_face_count: int = 0
+    tiny_face_total_area_mm2: float = 0.0
 
 
 def _windows_hit(observed: SurfaceGroup, expected: ExpectedGroup) -> bool:
@@ -117,13 +119,13 @@ def _windows_hit(observed: SurfaceGroup, expected: ExpectedGroup) -> bool:
     return True
 
 
-def _area_verdict(observed_area: float, expected: ExpectedGroup) -> tuple[bool, float]:
+def _area_verdict(observed_area: float, expected: ExpectedGroup) -> tuple[bool, float, float]:
     interval = expected.area_mm2
     if interval.low <= observed_area <= interval.high:
-        return (False, 0.0)
+        return (False, 0.0, 0.0)
     if observed_area > interval.high:
-        return (True, observed_area - interval.high)
-    return (True, interval.low - observed_area)
+        return (True, observed_area - interval.high, 0.0)
+    return (True, 0.0, interval.low - observed_area)
 
 
 def match_surfaces(
@@ -171,13 +173,14 @@ def match_surfaces(
         expected_group = expected.groups[expected_index]
         observed_index = candidates[0]
         observation = observed.groups[observed_index]
-        out_of_band, excess = _area_verdict(observation.total_area_mm2, expected_group)
+        out_of_band, excess, deficit = _area_verdict(observation.total_area_mm2, expected_group)
         result.matched.append(MatchedPair(
             expected_label=expected_group.label,
             observed_group_index=observation.group_index,
             area_delta=observation.total_area_mm2 - (expected_group.area_mm2.low + expected_group.area_mm2.high) / 2,
             area_out_of_band=out_of_band,
             excess_area=excess,
+            deficit_area=deficit,
         ))
         consumed_expected.add(expected_index)
         consumed_observed.add(observed_index)
@@ -201,17 +204,21 @@ def match_surfaces(
         unaccounted += pair.excess_area
 
     result.unaccounted_area_mm2 = unaccounted
+    result.deficit_area_mm2 = math.fsum(pair.deficit_area for pair in result.matched)
     gate = max(unaccounted_abs_mm2, unaccounted_rel * observed.total_area_mm2)
 
     tiny = [face for face in observed.faces if face.tiny]
-    if len(tiny) > tiny_count_limit or math.fsum(face.area_mm2 for face in tiny) > tiny_total_area_mm2:
+    result.tiny_face_count = len(tiny)
+    result.tiny_face_total_area_mm2 = math.fsum(face.area_mm2 for face in tiny)
+    if len(tiny) > tiny_count_limit or result.tiny_face_total_area_mm2 > tiny_total_area_mm2:
         result.tiny_flagged = True
         result.tiny_summary = (
             f"tiny faces exceed the aggregate policy: count={len(tiny)} > {tiny_count_limit} or "
-            f"total={math.fsum(face.area_mm2 for face in tiny):.6f} mm^2 > {tiny_total_area_mm2} mm^2"
+            f"total={result.tiny_face_total_area_mm2:.6f} mm^2 > {tiny_total_area_mm2} mm^2"
         )
-        result.unaccounted_area_mm2 += math.fsum(face.area_mm2 for face in tiny)
+        result.unaccounted_area_mm2 += result.tiny_face_total_area_mm2
 
     result.unaccounted_area_mm2 = round(result.unaccounted_area_mm2, 9)
-    result.gate_mm2 = gate  # type: ignore[attr-defined]
+    result.deficit_area_mm2 = round(result.deficit_area_mm2, 9)
+    result.gate_mm2 = gate
     return result

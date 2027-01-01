@@ -21,6 +21,7 @@ See the [motor flange closed-loop example](examples/motor-flange-closed-loop/REA
 3. **Hole diameters.** Individual diameters, including the pilot and outer diameters of recessed holes. Supported cylindrical and conical walls can span multiple faces.
 4. **Topology.** Solid count, shell closure, free shells, orphan faces, and specified face or edge counts.
 5. **Solid validity.** OCCT B-Rep validity checks, positive volume, and closed shells.
+6. **Completeness (optional, closed mode).** When the specification sets `"completeness": "closed"`, every face surface observed by Worker B must be accounted for by the surfaces derivable from the specification, and whole-part volume, total surface area, and centroid must stay within conservative derived intervals. The default is `"completeness": "open"`, which records `completeness: not_verified` and leaves the verdict to the five checks above.
 
 The verifier covers rectangular plates and circular flanges in millimeters with an explicit coordinate system. It checks through holes, flat-bottom blind holes, counterbores, and countersinks along ±Z. Counterbores and countersinks require a coaxial through pilot and can open from either side. Side and angled holes outside the supported axis tolerance are unsupported.
 
@@ -32,6 +33,58 @@ This is limited to complete through-holes clear of the corners; blind holes, cou
 Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses. CAD Witness makes no claim of independent geometry kernels, SolidWorks compatibility, or native SolidWorks editability.
 
 If you get an `UNSUPPORTED` verdict, open an issue using the [unsupported geometry template](https://github.com/xqj0423/cad-witness/issues/new?template=unsupported-geometry.yml).
+
+## Completeness (closed-world surface accounting)
+
+The sixth check slot is `completeness`. The specification field `completeness` accepts `"open"` (default) or `"closed"`.
+
+- **`open` (default).** The report records `completeness` as `not_verified`, and the overall verdict is computed from the five base checks only. This is backward compatible with existing specifications, and a `PASS` proves only those five checks. Features outside those checks, such as an otherwise unaccounted corner chamfer, can still pass in open mode; this is a known limitation of the default mode.
+- **`closed`.** Worker B's surface manifest is matched against surface groups derived from the specification under the declared tolerances. Unaccounted observed surface area above `max(0.5 mm^2, 1e-4 × total observed surface area)` makes `completeness` `FAIL`. Ambiguous assignment, unsupported expectation derivation, a missing surface manifest, or a Worker B failure makes it `UNSUPPORTED`. Volume, total area, and centroid checks against the conservative derived intervals are completeness sub-evidence using the same guard/straddle rules: outside the interval beyond the measurement guard is `FAIL`, straddling into the guard band is `UNSUPPORTED`. A closed-mode `PASS` therefore proves both the five base checks and that the observed surfaces are accounted for within the declared property tolerances and intervals. Closed-mode completeness `FAIL` takes the same priority as the other checks, so it overrides an `UNSUPPORTED` base check.
+
+The completeness check has one observation source: **Worker B** (`brep-witness-bench` / `cadquery-ocp`) only. Worker A does not expose the full face list, so completeness is not a dual-source cross-check. It is a surface-accounting check for the derivable specification scope (rectangular plates and circular flanges), not a general quality inspection and not an auto-fix or repair step.
+
+A closed specification is the same specification with the explicit field added; the open flange example remains unchanged. A closed copy is included at `examples/flange_100x15_6h/flange_100x15_6h.closed.spec.json`:
+
+```json
+{
+  "schema_version": "0.1",
+  "part_id": "FLANGE-100x15-6H",
+  "units": "mm",
+  "coordinate_system": {
+    "handedness": "right_handed",
+    "datum_name": "flange_center_bottom_z",
+    "origin_mm": [0.0, 0.0, 0.0],
+    "x_axis": [1.0, 0.0, 0.0],
+    "y_axis": [0.0, 1.0, 0.0],
+    "z_axis": [0.0, 0.0, 1.0]
+  },
+  "part_type": "circular_flange",
+  "dimensions": {
+    "outer_diameter_mm": 100.0,
+    "thickness_mm": 15.0,
+    "center_xy_mm": [0.0, 0.0],
+    "z_min_mm": 0.0,
+    "tolerances": {"outer_diameter_mm": 0.05, "thickness_mm": 0.05, "center_xy_mm": 0.05}
+  },
+  "hole_tolerances": {"position_mm": 0.05, "diameter_mm": 0.05},
+  "holes": [
+    {"id": "H1", "x_mm": 37.5, "y_mm": 0.0, "axis": "+Z", "diameter_mm": 9.0, "kind": "through"},
+    {"id": "H2", "x_mm": 18.75, "y_mm": 32.475953, "axis": "+Z", "diameter_mm": 9.0, "kind": "through"},
+    {"id": "H3", "x_mm": -18.75, "y_mm": 32.475953, "axis": "+Z", "diameter_mm": 9.0, "kind": "through"},
+    {"id": "H4", "x_mm": -37.5, "y_mm": 0.0, "axis": "+Z", "diameter_mm": 9.0, "kind": "through"},
+    {"id": "H5", "x_mm": -18.75, "y_mm": -32.475953, "axis": "+Z", "diameter_mm": 9.0, "kind": "through"},
+    {"id": "H6", "x_mm": 18.75, "y_mm": -32.475953, "axis": "+Z", "diameter_mm": 9.0, "kind": "through"}
+  ],
+  "completeness": "closed",
+  "topology": {"solid_count": 1, "require_closed_shell": true}
+}
+```
+
+Run it with:
+
+~~~sh
+cad-witness verify examples/flange_100x15_6h/flange_100x15_6h.step --spec examples/flange_100x15_6h/flange_100x15_6h.closed.spec.json --json --deterministic
+~~~
 
 ## Install
 
@@ -105,7 +158,7 @@ Exit codes are `0` for `PASS`, `1` for `FAIL`, `2` for `INPUT_ERROR`, `3` for `U
 
 ## MCP server (stdio)
 
-The optional MCP wrapper exposes verification to MCP clients over stdio. It is a thin adapter over `verify_step`: it runs the same five checks, returns the same verdicts and exit codes, and never edits STEP files.
+The optional MCP wrapper exposes verification to MCP clients over stdio. It is a thin adapter over `verify_step`: it exposes the same six check slots (five base checks plus optional completeness), returns the same verdicts and exit codes, and never edits STEP files.
 
 Install the optional dependency:
 
@@ -133,7 +186,7 @@ Use the absolute path to the executable when it is not on `PATH`. The server use
 Tools and resources:
 
 - `verify_step(step_path, spec_path=None, spec_json=None, deterministic=False, worker_timeout_s=None, include_full_report=False, report_output_path=None)` verifies one delivered STEP model against exactly one of `spec_path` or inline `spec_json`. It returns structured fields including `verdict`, `exit_code`, `summary_text`, per-check summaries, failures, unsupported items, unverified items, errors, input filenames and SHA-256 hashes, and `repair_hints`. Set `include_full_report=True` to attach the full report object. When `report_output_path` is supplied, the canonical JSON report is written atomically and must not alias an input file; otherwise no report file is written.
-- `get_capabilities()` reports the wrapper version, the five checks, verdict-to-exit-code mapping, limitations, and spec schema version.
+- `get_capabilities()` reports the wrapper version, the six check slots (including `completeness`), verdict-to-exit-code mapping, limitations, and spec schema version.
 - Resource `cad-witness://spec-schema` returns the current specification JSON Schema.
 
 Example agent loop:
@@ -145,7 +198,7 @@ Example agent loop:
 
 Each verification call takes seconds because it starts isolated OCCT worker subprocesses; the first call in a server process is slower than later calls. Calls within one server process are serialized, one verification at a time.
 
-A `PASS` proves only the five declared checks under the supplied specification and tolerances. Geometry omitted from the specification is not verified, and `UNSUPPORTED` never equals `PASS`. The wrapper only reads the STEP file and optionally writes a report; it does not edit STEP files.
+A `PASS` proves the five base checks and, when the specification sets `"completeness": "closed"`, also the completeness check under the supplied specification and tolerances; with the default `"open"` mode completeness is `not_verified`. Geometry omitted from the specification is not verified, and `UNSUPPORTED` never equals `PASS`. The wrapper only reads the STEP file and optionally writes a report; it does not edit STEP files.
 
 ## GitHub Action
 

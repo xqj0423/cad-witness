@@ -532,6 +532,13 @@ class SpecificationV01(BaseModel):
         default=None,
         description="Default hole tolerances (position_mm, diameter_mm, optional depth_mm and angle_deg).",
     )
+    completeness: Literal["open", "closed"] = Field(
+        default="open",
+        description=(
+            "Surface completeness mode. 'open' preserves the five-check contract and records completeness "
+            "as not_verified; 'closed' accounts every observed surface against the derivable specification."
+        ),
+    )
     topology: TopologySpec = Field(
         default_factory=TopologySpec,
         description="Topology expectations (solid_count defaults to 1 if omitted).",

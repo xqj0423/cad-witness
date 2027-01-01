@@ -1,4 +1,4 @@
-"""Verification Report Schema v0.1, deterministic serializer, and text summary formatter."""
+"""Verification Report Schema v0.2, deterministic serializer, and text summary formatter."""
 
 from __future__ import annotations
 
@@ -51,8 +51,21 @@ from .observations import (
 )
 from .privacy import redact_local_text
 from .spec_schema import SpecificationV01
+from .surface_match import (
+    TINY_FACE_COUNT_LIMIT,
+    TINY_FACE_TOTAL_AREA_MM2,
+    UNACCOUNTED_AREA_ABS_MM2,
+    UNACCOUNTED_AREA_REL,
+)
 
 MULTISOLID_HOLE_CHECK_REASON = "v0.1 single-solid hole checks do not support solid_count > 1"
+CHECK_NAMES = ("dimensions", "hole_positions", "hole_diameters", "topology", "solid_validity")
+OPEN_COMPLETENESS_REASON = (
+    "Open mode: completeness is not verified; the overall verdict uses the original five checks."
+)
+COMPLETENESS_SOURCE_LIMITATION = (
+    "Completeness is single-source: Worker B (brep-witness-bench / cadquery-ocp) only."
+)
 PASS_DEPENDENCIES = ("python", "cadparts-witness", "brep-witness-bench", "cadquery-ocp", "build123d", "nanocct")
 OPTIONAL_TOPOLOGY_ITEMS = ("face_count", "edge_count")
 BOOLEAN_MEASUREMENTS = ("closed_shell", "occt_valid")
@@ -358,8 +371,150 @@ class SolidValidityCheck(BaseModel):
     reason: str | None = None
 
 
+class CompletenessGroupEvidence(BaseModel):
+    """Observed surface that has no matching expectation."""
+
+    model_config = ConfigDict(extra="forbid")
+    group_index: StrictInt = Field(ge=0)
+    surface_type: str
+    area_mm2: ReportFloat = Field(ge=0)
+    centroid_mm: tuple[ReportFloat, ReportFloat, ReportFloat]
+    bbox_min_mm: tuple[ReportFloat, ReportFloat, ReportFloat]
+    bbox_max_mm: tuple[ReportFloat, ReportFloat, ReportFloat]
+
+
+class CompletenessDeficitEvidence(BaseModel):
+    """Area shortfall retained as evidence; never decision-bearing."""
+
+    model_config = ConfigDict(extra="forbid")
+    expected_label: str
+    observed_group_index: StrictInt = Field(ge=0)
+    deficit_area_mm2: ReportFloat = Field(ge=0)
+
+
+class CompletenessIntervalEvidence(BaseModel):
+    """Whole-part interval comparison with the standard measurement guard."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: Literal["volume", "total_area", "centroid_x", "centroid_y"]
+    actual: ReportFloat | None = None
+    expected_low: ReportFloat
+    expected_high: ReportFloat
+    guard_mm: ReportFloat
+    outside_amount: ReportFloat = Field(ge=0)
+    status: CheckStatus
+
+
+class CompletenessCheck(BaseModel):
+    """Check 6: optional closed-world surface accounting, sourced only by Worker B."""
+
+    model_config = ConfigDict(extra="forbid")
+    status: CheckStatus
+    mode: Literal["open", "closed"]
+    reason: str | None = None
+    observation_source: Literal["worker_b_brep_ocp"] = "worker_b_brep_ocp"
+    source_limitation: Literal[
+        "Completeness is single-source: Worker B (brep-witness-bench / cadquery-ocp) only."
+    ] = COMPLETENESS_SOURCE_LIMITATION
+    unaccounted_groups: list[CompletenessGroupEvidence] = Field(default_factory=list)
+    unaccounted_area_mm2: ReportFloat = Field(default=0.0, ge=0)
+    gate_mm2: ReportFloat = Field(default=UNACCOUNTED_AREA_ABS_MM2, gt=0)
+    threshold_abs_mm2: ReportFloat = Field(default=UNACCOUNTED_AREA_ABS_MM2, gt=0)
+    threshold_rel: ReportFloat = Field(default=UNACCOUNTED_AREA_REL, gt=0)
+    tiny_face_count: StrictInt = Field(default=0, ge=0)
+    tiny_face_total_area_mm2: ReportFloat = Field(default=0.0, ge=0)
+    tiny_face_limit: StrictInt = Field(default=TINY_FACE_COUNT_LIMIT, ge=0)
+    tiny_face_area_limit_mm2: ReportFloat = Field(default=TINY_FACE_TOTAL_AREA_MM2, ge=0)
+    deficit_area_mm2: ReportFloat = Field(default=0.0, ge=0)
+    deficit_evidence: list[CompletenessDeficitEvidence] = Field(default_factory=list)
+    ambiguous: list[str] = Field(default_factory=list)
+    intervals: list[CompletenessIntervalEvidence] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_completeness_claim(self) -> CompletenessCheck:
+        empty_evidence = (
+            not self.unaccounted_groups and not self.deficit_evidence and not self.ambiguous
+            and not self.intervals and self.unaccounted_area_mm2 == 0 and self.deficit_area_mm2 == 0
+            and self.tiny_face_count == 0 and self.tiny_face_total_area_mm2 == 0
+        )
+        if self.mode == "open":
+            if self.status not in {CheckStatus.NOT_VERIFIED, CheckStatus.NOT_RUN} or not empty_evidence:
+                raise ValueError("Open completeness must be not_verified (or not_run) without closed-world evidence")
+            return self
+        if self.status == CheckStatus.NOT_RUN:
+            if not empty_evidence:
+                raise ValueError("Closed completeness that did not run cannot carry evidence")
+            return self
+        if self.status == CheckStatus.NOT_VERIFIED:
+            raise ValueError("Closed completeness cannot be not_verified")
+        _require(self.threshold_abs_mm2 == UNACCOUNTED_AREA_ABS_MM2
+                 and self.threshold_rel == UNACCOUNTED_AREA_REL,
+                 "Completeness thresholds contradict the locked closed-world policy")
+        _require(self.tiny_face_limit == TINY_FACE_COUNT_LIMIT
+                 and self.tiny_face_area_limit_mm2 == TINY_FACE_TOTAL_AREA_MM2,
+                 "Tiny-face limits contradict the locked closed-world policy")
+        for interval in self.intervals:
+            _require(interval.expected_low <= interval.expected_high, "Completeness interval is inverted")
+            _require(interval.guard_mm > 0, "Completeness interval requires a positive measurement guard")
+            expected_outside = 0.0 if interval.actual is None else max(
+                interval.expected_low - interval.actual, interval.actual - interval.expected_high, 0.0
+            )
+            _require(abs(interval.outside_amount - expected_outside) <= 1e-9,
+                     "Completeness interval outside amount contradicts its bounds")
+            if interval.actual is None:
+                expected_status = CheckStatus.UNSUPPORTED
+            elif interval.outside_amount > interval.guard_mm:
+                expected_status = CheckStatus.FAIL
+            elif (interval.expected_low - interval.guard_mm
+                  <= interval.actual <= interval.expected_high + interval.guard_mm):
+                expected_status = CheckStatus.PASS
+            else:
+                expected_status = CheckStatus.UNSUPPORTED
+            _require(interval.status == expected_status,
+                     "Completeness interval status contradicts its measured evidence")
+        tiny_flagged = (
+            self.tiny_face_count > self.tiny_face_limit
+            or self.tiny_face_total_area_mm2 > self.tiny_face_area_limit_mm2
+        )
+        accounted = math.fsum(group.area_mm2 for group in self.unaccounted_groups)
+        if tiny_flagged:
+            accounted += self.tiny_face_total_area_mm2
+        _require(self.unaccounted_area_mm2 + 1e-6 >= accounted,
+                 "Unaccounted area contradicts the reported unaccounted groups and tiny-face aggregate")
+        total_area = next((item.actual for item in self.intervals if item.name == "total_area"), None)
+        if total_area is not None:
+            expected_gate = max(self.threshold_abs_mm2, self.threshold_rel * total_area)
+            _require(abs(self.gate_mm2 - expected_gate) <= 1e-9,
+                     "Completeness gate contradicts the observed total area and locked thresholds")
+        elif self.intervals:
+            raise ValueError("Completeness intervals require a total_area observation")
+        if len(self.intervals) not in {0, 4} or {
+            item.name for item in self.intervals
+        } not in (set(), {"volume", "total_area", "centroid_x", "centroid_y"}):
+            raise ValueError("Completeness intervals must be the complete four-measurement set or absent")
+        if self.ambiguous or any(item.status == CheckStatus.UNSUPPORTED for item in self.intervals):
+            if self.status != CheckStatus.UNSUPPORTED:
+                raise ValueError("Ambiguous or straddling completeness evidence requires UNSUPPORTED")
+        elif self.unaccounted_area_mm2 > self.gate_mm2 + 1e-12 or any(
+            item.status == CheckStatus.FAIL for item in self.intervals
+        ):
+            if self.status != CheckStatus.FAIL:
+                raise ValueError("Decision-bearing completeness evidence requires FAIL")
+        elif self.status not in {CheckStatus.PASS, CheckStatus.UNSUPPORTED}:
+            raise ValueError("Closed completeness without failure evidence must be PASS or UNSUPPORTED")
+        if self.status == CheckStatus.PASS:
+            _require(
+                len(self.intervals) == 4 and not self.ambiguous
+                and all(item.status == CheckStatus.PASS and item.actual is not None for item in self.intervals),
+                "Completeness PASS requires four passing whole-part intervals",
+            )
+        _require(abs(self.deficit_area_mm2 - math.fsum(x.deficit_area_mm2 for x in self.deficit_evidence)) <= 1e-6,
+                 "Deficit evidence total contradicts the reported deficit area")
+        return self
+
+
 class FiveChecks(BaseModel):
-    """All five mandatory v0.1 verification checks."""
+    """Five mandatory checks plus the optional completeness mode."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -368,6 +523,10 @@ class FiveChecks(BaseModel):
     hole_diameters: HoleDiametersCheck
     topology: TopologyCheck
     solid_validity: SolidValidityCheck
+    completeness: CompletenessCheck = Field(default_factory=lambda: CompletenessCheck(
+        status=CheckStatus.NOT_VERIFIED, mode="open", gate_mm2=UNACCOUNTED_AREA_ABS_MM2,
+        reason=OPEN_COMPLETENESS_REASON,
+    ))
 
 
 class ErrorEntry(BaseModel):
@@ -385,7 +544,7 @@ class VerificationReport(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: Literal["0.1"] = REPORT_SCHEMA_VERSION
+    schema_version: Literal["0.2"] = REPORT_SCHEMA_VERSION
     deterministic: StrictBool = False
     tool_version: str = __version__
     dependency_versions: dict[str, str] = Field(default_factory=dict)
@@ -432,7 +591,7 @@ class BatchVerificationReport(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: Literal["0.1"] = REPORT_SCHEMA_VERSION
+    schema_version: Literal["0.2"] = REPORT_SCHEMA_VERSION
     deterministic: StrictBool = False
     tool_version: str = __version__
     verdict: Verdict
@@ -849,6 +1008,16 @@ def _validate_bound_spec(report: VerificationReport, binding: SpecBinding) -> No
         expected = 0 if name == "positive_volume" else True
         _require(item.expected == expected and item.tolerance in EXACT_TOLERANCE_VALUES,
                  f"solid_validity.{name} expectation contradicts specification")
+    _require(checks.completeness.mode == spec.completeness,
+             "completeness mode contradicts the bound specification")
+    from .completeness import evaluate_completeness
+
+    _a, b = _report_observations(report.inputs, report.worker_diagnostics)
+    expected_completeness = evaluate_completeness(spec, b, report.worker_diagnostics)
+    _require(
+        checks.completeness.model_dump(mode="json") == expected_completeness.model_dump(mode="json"),
+        "completeness evidence or verdict contradicts the bound specification and raw Worker B observation",
+    )
 
 
 def _require_unmeasured_child(child: MeasurementItem | HolePositionEvidence | HoleDiameterEvidence) -> None:
@@ -1270,6 +1439,18 @@ def _validate_report_structure(report: VerificationReport | BatchVerificationRep
                     f"{name} has a non-passing mandatory child",
                 )
 
+    completeness = checks.completeness
+    if report.verdict == Verdict.INPUT_ERROR:
+        _require(completeness.status == CheckStatus.NOT_RUN, "INPUT_ERROR requires completeness not_run")
+    elif report.verdict == Verdict.INTERNAL_ERROR:
+        _require(completeness.status == CheckStatus.NOT_RUN, "INTERNAL_ERROR requires completeness not_run")
+    elif completeness.mode == "open":
+        _require(completeness.status == CheckStatus.NOT_VERIFIED,
+                 "Open completeness must be not_verified")
+    else:
+        _require(completeness.status != CheckStatus.NOT_VERIFIED,
+                 "Closed completeness cannot be not_verified")
+
     if report.verdict != Verdict.INPUT_ERROR:
         positions = checks.hole_positions
         if positions.status == CheckStatus.NOT_RUN:
@@ -1302,6 +1483,7 @@ def _validate_report_structure(report: VerificationReport | BatchVerificationRep
         _require(
             report.errors and all(check.status == CheckStatus.NOT_RUN and not items
                                   for _, check, items in check_items)
+            and completeness.status == CheckStatus.NOT_RUN
             and positions.expected_count is None and positions.actual_count is None
             and not positions.extra_holes and positions.ambiguity_detail is None
             and checks.dimensions.outer_cylinder_is_full_360 is None
@@ -1317,12 +1499,16 @@ def _validate_report_structure(report: VerificationReport | BatchVerificationRep
 
     if report.verdict == Verdict.INTERNAL_ERROR:
         _require(all(check.status == CheckStatus.NOT_RUN for _, check, _ in check_items)
+                 and completeness.status == CheckStatus.NOT_RUN
                  and not report.worker_diagnostics and report.errors,
                  "INTERNAL_ERROR requires unevaluated checks and a structured error")
         return
 
-    verdict, code = aggregate_verdict(tuple(check.status for _, check, _ in check_items))
-    _require((report.verdict, report.exit_code) == (verdict, code), "Verdict contradicts five-check aggregation")
+    active_statuses = tuple(check.status for _, check, _ in check_items)
+    if completeness.mode == "closed":
+        active_statuses += (completeness.status,)
+    verdict, code = aggregate_verdict(active_statuses)
+    _require((report.verdict, report.exit_code) == (verdict, code), "Verdict contradicts check aggregation")
     with localcontext(Context(prec=1600)):
         a, b = _report_observations(report.inputs, report.worker_diagnostics)
         positions = checks.hole_positions
@@ -1439,7 +1625,9 @@ def aggregate_verdict(
     Note: Spec/input errors (exit 2) are checked BEFORE geometry runs; once geometry runs,
     any confirmed FAIL dominates UNSUPPORTED (exit 1, while retaining unsupported items in report);
     if there is no FAIL and any check is UNSUPPORTED/NOT_RUN/NOT_VERIFIED, return UNSUPPORTED (3);
-    only when all five checks are PASS return PASS (0).
+    only when all active checks are PASS return PASS (0). In the default open
+    completeness mode only the original five checks are active; in closed mode
+    the completeness status joins the same FAIL > UNSUPPORTED > PASS priority.
     """
     if not statuses:
         raise ValueError("Cannot aggregate an empty check sequence")
@@ -1462,10 +1650,6 @@ def _strip_v01_default_raw_hole_fields(report_data: dict[str, Any]) -> None:
         if not isinstance(entry, dict):
             continue
         obs = (entry.get("worker_diagnostics") or {}).get("worker_b", {}).get("observation")
-        # The closed-world surface manifest is a wire-only observation field:
-        # stage 1 keeps it out of the frozen v0.1 report schema and payload.
-        if isinstance(obs, dict):
-            (obs.get("supplement") or {}).pop("surface_manifest", None)
         raw_holes = (obs.get("supplement") or {}).get("raw_holes") if isinstance(obs, dict) else None
         if not isinstance(raw_holes, list):
             continue
@@ -1516,6 +1700,7 @@ def format_text_summary(report: VerificationReport) -> str:
         ("hole_diameters", report.checks.hole_diameters.status, report.checks.hole_diameters.reason),
         ("topology", report.checks.topology.status, report.checks.topology.reason),
         ("solid_validity", report.checks.solid_validity.status, report.checks.solid_validity.reason),
+        ("completeness", report.checks.completeness.status, report.checks.completeness.reason),
     )
     for name, st, reason in check_pairs:
         suffix = f" ({reason})" if reason else ""
@@ -1539,17 +1724,17 @@ def format_text_summary(report: VerificationReport) -> str:
 
 
 def export_report_json_schema() -> dict[str, Any]:
-    """Export JSON Schema (Draft 2020-12 compatible) for VerificationReport v0.1."""
+    """Export JSON Schema (Draft 2020-12 compatible) for VerificationReport v0.2."""
     schema = VerificationReport.model_json_schema()
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
-    schema["$id"] = "https://cad-witness.local/schemas/report.v0.1.schema.json"
+    schema["$id"] = "https://cad-witness.local/schemas/report.v0.2.schema.json"
     def fields(**properties: Any) -> dict[str, Any]:
         return {"properties": properties, "required": list(properties)}
 
     def equals(value: Any) -> dict[str, Any]:
         return {"const": value}
 
-    check_names = tuple(FiveChecks.model_fields)
+    check_names = CHECK_NAMES
     schema["allOf"] = [
         {"if": fields(verdict=equals(verdict.value)), "then": fields(exit_code=equals(int(code)))}
         for verdict, code in VERDICT_TO_EXIT_CODE.items()
@@ -1674,6 +1859,43 @@ def export_report_json_schema() -> dict[str, Any]:
     )
     for name in check_names:
         pass_checks[name] = {"allOf": [fields(status=equals("pass")), pass_checks[name]]}
+    empty_list = {"maxItems": 0}
+    open_completeness = fields(
+        mode=equals("open"), status=equals("not_verified"), observation_source=equals("worker_b_brep_ocp"),
+        source_limitation=equals(COMPLETENESS_SOURCE_LIMITATION),
+        unaccounted_groups=empty_list, unaccounted_area_mm2=equals(0),
+        gate_mm2=equals(UNACCOUNTED_AREA_ABS_MM2),
+        threshold_abs_mm2=equals(UNACCOUNTED_AREA_ABS_MM2), threshold_rel=equals(UNACCOUNTED_AREA_REL),
+        tiny_face_count=equals(0), tiny_face_total_area_mm2=equals(0),
+        tiny_face_limit=equals(TINY_FACE_COUNT_LIMIT),
+        tiny_face_area_limit_mm2=equals(TINY_FACE_TOTAL_AREA_MM2),
+        deficit_area_mm2=equals(0), deficit_evidence=empty_list, ambiguous=empty_list, intervals=empty_list,
+    )
+    closed_completeness_pass = {
+        "allOf": [
+            fields(
+                mode=equals("closed"), status=equals("pass"),
+                observation_source=equals("worker_b_brep_ocp"),
+                source_limitation=equals(COMPLETENESS_SOURCE_LIMITATION),
+                threshold_abs_mm2=equals(UNACCOUNTED_AREA_ABS_MM2), threshold_rel=equals(UNACCOUNTED_AREA_REL),
+                tiny_face_limit=equals(TINY_FACE_COUNT_LIMIT),
+                tiny_face_area_limit_mm2=equals(TINY_FACE_TOTAL_AREA_MM2),
+                ambiguous=empty_list,
+                intervals={
+                    "minItems": 4, "maxItems": 4,
+                    "items": {"allOf": [
+                        fields(
+                            status=equals("pass"), actual=number,
+                            guard_mm={"type": "number", "exclusiveMinimum": 0},
+                        ),
+                    ]},
+                    "allOf": [{"contains": fields(name=equals(name))}
+                              for name in ("volume", "total_area", "centroid_x", "centroid_y")],
+                },
+            ),
+        ],
+    }
+    pass_checks["completeness"] = {"anyOf": [open_completeness, closed_completeness_pass]}
     pass_fields = fields(
         checks=fields(**pass_checks),
         errors={"maxItems": 0},
@@ -1714,6 +1936,12 @@ def export_report_json_schema() -> dict[str, Any]:
             "status": idle, "items": empty,
             "measured": {"properties": dict.fromkeys(SolidValidityMeasured.model_fields, equals(None))},
         }},
+        "completeness": {"properties": {
+            "status": idle, "mode": {"enum": ["open", "closed"]}, "unaccounted_groups": empty,
+            "unaccounted_area_mm2": equals(0), "tiny_face_count": equals(0),
+            "tiny_face_total_area_mm2": equals(0), "deficit_area_mm2": equals(0),
+            "deficit_evidence": empty, "ambiguous": empty, "intervals": empty,
+        }},
     }
     schema["allOf"].append({
         "if": fields(verdict=equals("INPUT_ERROR")),
@@ -1736,24 +1964,33 @@ def export_report_json_schema() -> dict[str, Any]:
                          checks=fields(**{declared: fields(status=equals("fail"))})),
             "then": fields(verdict=equals("FAIL")),
         })
+    all_old_pass = fields(**{name: fields(status=equals("pass")) for name in check_names})
     schema["allOf"].append({
         "if": fields(verdict={"enum": ["FAIL", "PASS", "UNSUPPORTED"]},
-                     checks=fields(**{name: fields(status=equals("pass")) for name in check_names})),
+                     checks=fields(completeness=fields(mode=equals("closed"), status=equals("fail")))),
+        "then": fields(verdict=equals("FAIL")),
+    })
+    schema["allOf"].append({
+        "if": fields(verdict={"enum": ["FAIL", "PASS", "UNSUPPORTED"]},
+                     checks=fields(completeness=fields(mode=equals("closed"), status=equals("unsupported")))),
+        "then": {"allOf": [
+            {"if": fields(checks=all_old_pass), "then": fields(verdict=equals("UNSUPPORTED"))},
+        ]},
+    })
+    schema["allOf"].append({
+        "if": {"allOf": [
+            fields(verdict={"enum": ["FAIL", "PASS", "UNSUPPORTED"]}),
+            fields(checks=all_old_pass),
+            {"anyOf": [
+                fields(checks=fields(completeness=fields(mode=equals("open"), status=equals("not_verified")))),
+                fields(checks=fields(completeness=fields(mode=equals("closed"), status=equals("pass")))),
+            ]},
+        ]},
         "then": fields(verdict=equals("PASS")),
     })
     for observation in (WorkerAObservation, WorkerBObservation):
         component = observation.model_json_schema()
         components = component.pop("$defs", {})
-        # The closed-world surface manifest is wire-only for stage 1: drop it
-        # from the frozen v0.1 report schema so the schema stays unchanged.
-        for name in ("SurfaceManifest", "SurfaceGroup", "SurfaceSignature", "FaceObservation"):
-            components.pop(name, None)
-        supplement = component.get("properties", {}).get("supplement")
-        if supplement:
-            supplement_ref = supplement.get("$ref", "").rsplit("/", 1)[-1]
-            supplement_def = components.get(supplement_ref) or schema["$defs"].get(supplement_ref)
-            if supplement_def is not None:
-                supplement_def.get("properties", {}).pop("surface_manifest", None)
         schema["$defs"].update(components)
         schema["$defs"][observation.__name__] = component
     diagnostic_checks = []
@@ -1816,10 +2053,14 @@ def export_report_json_schema() -> dict[str, Any]:
         "then": {"properties": {"expected": {"type": ["boolean", "null"]}, "actual": {"type": ["boolean", "null"]}}},
         "else": {"properties": {"expected": {"type": ["number", "null"]}, "actual": {"type": ["number", "null"]}}},
     }]
-    for (model, name), (check_name, nothing) in zip((
-        ("DimensionsCheck", "items"), ("HolePositionsCheck", "holes"), ("HoleDiametersCheck", "holes"),
-        ("TopologyCheck", "items"), ("SolidValidityCheck", "items"),
-    ), no_geometry.items(), strict=True):
+    for model, name, check_name in (
+        ("DimensionsCheck", "items", "dimensions"),
+        ("HolePositionsCheck", "holes", "hole_positions"),
+        ("HoleDiametersCheck", "holes", "hole_diameters"),
+        ("TopologyCheck", "items", "topology"),
+        ("SolidValidityCheck", "items", "solid_validity"),
+    ):
+        nothing = no_geometry[check_name]
         fail_child = fields(**{name: {"contains": fields(status=equals("fail"))}})
         unsupported_child = fields(**{name: {"contains": fields(status=equals("unsupported"))}})
         failure_evidence = [fail_child]

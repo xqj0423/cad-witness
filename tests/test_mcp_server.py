@@ -32,7 +32,7 @@ DEFECTIVE_SPEC = (
     ROOT / "examples" / "motor-flange-closed-loop" / "specs" / "motor_flange_100x15_6x8_pcd80.spec.json"
 )
 DEFECTIVE_REPORT = ROOT / "examples" / "motor-flange-closed-loop" / "artifacts" / "01_report_defective.json"
-CHECK_NAMES = ("dimensions", "hole_positions", "hole_diameters", "topology", "solid_validity")
+CHECK_NAMES = ("dimensions", "hole_positions", "hole_diameters", "topology", "solid_validity", "completeness")
 VERDICT_MAPPING = {
     "PASS": 0,
     "FAIL": 1,
@@ -77,7 +77,7 @@ def _assert_input_error(result: Any, *, code: str | None = None, field: str | No
     payload = _payload(result)
     assert payload["verdict"] == "INPUT_ERROR"
     assert payload["exit_code"] == 2
-    assert [check["status"] for check in payload["checks"]] == ["not_run"] * 5
+    assert [check["status"] for check in payload["checks"]] == ["not_run"] * 6
     assert payload["errors"]
     if code is not None:
         assert payload["errors"][0]["code"] == code
@@ -259,7 +259,9 @@ def test_mcp_discovery_schemas_resource_and_capabilities() -> None:
     verify = by_name["verify_step"]
     assert verify.description
     description = verify.description.lower()
-    assert "five declared checks" in description
+    assert "five base checks" in description
+    assert "completeness" in description.lower()
+    assert "single-source" in description.lower()
     assert "does not edit step" in description
     assert "repair_hints" in description
     assert "current working directory" in description
@@ -319,7 +321,9 @@ def test_mcp_discovery_schemas_resource_and_capabilities() -> None:
     assert "occt" in limitations
     assert "seconds" in limitations
     assert "unsupported never equals pass" in limitations
-    assert "five declared checks" in limitations
+    assert "five base checks" in limitations
+    assert "completeness=open" in limitations
+    assert "single-source" in limitations
     assert "hole_positions" in _text(capabilities)
 
 
@@ -358,7 +362,10 @@ def test_mcp_flange_pass_inline_spec_json_and_full_report_toggle() -> None:
     assert passed["exit_code"] == 0
     assert passed["repair_hints"] == []
     assert [check["name"] for check in passed["checks"]] == list(CHECK_NAMES)
-    assert all(check["status"] == "pass" for check in passed["checks"])
+    assert all(
+        check["status"] == ("not_verified" if check["name"] == "completeness" else "pass")
+        for check in passed["checks"]
+    )
     assert all(check["summary"] for check in passed["checks"])
     assert passed["inputs"]["step_file"] == FLANGE_STEP.name
     assert passed["inputs"]["spec_file"] == FLANGE_SPEC.name
@@ -673,7 +680,7 @@ def test_mcp_internal_error_is_structured_and_does_not_write_report(tmp_path: Pa
         payload = _payload(result)
         assert payload["verdict"] == "INTERNAL_ERROR"
         assert payload["exit_code"] == 4
-        assert [check["status"] for check in payload["checks"]] == ["not_run"] * 5
+        assert [check["status"] for check in payload["checks"]] == ["not_run"] * 6
         assert payload["failures"] == []
         assert payload["unsupported"] == []
         assert payload["repair_hints"] == []

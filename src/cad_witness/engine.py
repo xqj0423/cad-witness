@@ -16,6 +16,7 @@ from pathlib import Path
 from stat import S_ISREG
 
 from . import __version__
+from .completeness import evaluate_completeness
 from .constants import (
     DEFAULT_WORKER_TIMEOUT_S,
     CheckStatus,
@@ -24,6 +25,8 @@ from .constants import (
 )
 from .report_schema import (
     MULTISOLID_HOLE_CHECK_REASON,
+    OPEN_COMPLETENESS_REASON,
+    CompletenessCheck,
     DimensionsCheck,
     ErrorEntry,
     FiveChecks,
@@ -78,13 +81,22 @@ def _collect_dependency_versions(extra: dict[str, str] | None = None) -> dict[st
     return versions
 
 
-def _empty_checks(status: CheckStatus, reason: str) -> FiveChecks:
+def _empty_checks(status: CheckStatus, reason: str, completeness_mode: str = "open") -> FiveChecks:
+    if completeness_mode == "open":
+        completeness = CompletenessCheck(
+            status=CheckStatus.NOT_RUN if status == CheckStatus.NOT_RUN else CheckStatus.NOT_VERIFIED,
+            mode="open",
+            reason=reason if status == CheckStatus.NOT_RUN else OPEN_COMPLETENESS_REASON,
+        )
+    else:
+        completeness = CompletenessCheck(status=status, mode="closed", reason=reason)
     return FiveChecks(
         dimensions=DimensionsCheck(status=status, reason=reason),
         hole_positions=HolePositionsCheck(status=status, reason=reason),
         hole_diameters=HoleDiametersCheck(status=status, reason=reason),
         topology=TopologyCheck(status=status, reason=reason),
         solid_validity=SolidValidityCheck(status=status, reason=reason),
+        completeness=completeness,
     )
 
 
@@ -210,7 +222,9 @@ def verify_step(
             ),
             verdict=Verdict.INPUT_ERROR,
             exit_code=int(ExitCode.INPUT_ERROR),
-            checks=_empty_checks(CheckStatus.NOT_RUN, "Skipped due to invalid/corrupt STEP input"),
+            checks=_empty_checks(
+                CheckStatus.NOT_RUN, "Skipped due to invalid/corrupt STEP input", spec.completeness,
+            ),
             worker_diagnostics=idle_workers,  # type: ignore[arg-type]
             errors=[step_err],
             timing_ms=None if deterministic else round((time.perf_counter() - t0) * 1000.0, 2),
@@ -292,7 +306,7 @@ def verify_step(
             inputs=inputs,
             verdict=Verdict.INPUT_ERROR,
             exit_code=int(ExitCode.INPUT_ERROR),
-            checks=_empty_checks(CheckStatus.NOT_RUN, "Skipped due to STEP input/unit error"),
+            checks=_empty_checks(CheckStatus.NOT_RUN, "Skipped due to STEP input/unit error", spec.completeness),
             worker_diagnostics=worker_diags,  # type: ignore[arg-type]
             errors=input_errors,
             timing_ms=None if deterministic else round((time.perf_counter() - t0) * 1000.0, 2),
@@ -326,16 +340,18 @@ def verify_step(
         ". ".join(worker_issues)
         if worker_issues else "No supported surface or solid geometry was transferred"
     )
-    checks = _empty_checks(CheckStatus.UNSUPPORTED, reason)
+    checks = _empty_checks(CheckStatus.UNSUPPORTED, reason, spec.completeness)
     if worker_issues:
         unverified_warnings.extend(worker_issues)
     if spec.topology.solid_count > 1:
         checks.hole_positions.reason = MULTISOLID_HOLE_CHECK_REASON
         checks.hole_diameters.reason = MULTISOLID_HOLE_CHECK_REASON
+    raw_a = raw_b = None
     if not sha_mismatch:
         raw_a, raw_b = _report_observations(inputs, worker_diags)
         if raw_b is not None:
             evaluate_checks(spec, inputs, worker_diags, raw_a, raw_b, checks)
+    checks.completeness = evaluate_completeness(spec, raw_b, worker_diags)
     statuses = (
         checks.dimensions.status,
         checks.hole_positions.status,
@@ -343,6 +359,8 @@ def verify_step(
         checks.topology.status,
         checks.solid_validity.status,
     )
+    if spec.completeness == "closed":
+        statuses += (checks.completeness.status,)
     verdict, exit_code = aggregate_verdict(statuses)
 
     report = build_bound_report(

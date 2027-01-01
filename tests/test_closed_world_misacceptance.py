@@ -1,26 +1,29 @@
-"""Closed-world mis-acceptance reproduction suite (stage 2A).
+"""Closed-world mis-acceptance reproduction suite (stage 2B acceptance matrix).
 
 Baseline: 80x60x12 plate with 4 through holes and one shared spec. Six
-variants keep the envelope, thickness and hole table untouched while
-violating closed-world completeness in a different way. Every part is
-real OCCT geometry written to STEP and verified through the real CLI
-(`verify_step`), no mocks.
+adversarial variants keep the envelope, thickness and hole table untouched
+while violating closed-world completeness in different ways, plus two small
+adversarial features added in stage 2B. Every part is real OCCT geometry
+written to STEP and verified through the real CLI (`cad-witness verify`),
+no mocks. Synthetic-manifest tests live in test_closed_world_completeness.py.
 
-Current verdicts (recorded 2027-01-01, single-source decision: only
-Worker B will carry the future completeness check):
-
-  baseline            PASS  0   worker_a ok
-  pocket              UNSUPPORTED 3  worker_a unsupported
-  boss                UNSUPPORTED 3  worker_a unsupported
-  chamfered_corners   PASS  0   worker_a ok         <- MIS-ACCEPTANCE
-  internal_cavity     FAIL  1   worker_a unsupported
-  pocket_coplanar_boss UNSUPPORTED 3 worker_a unsupported
-  wavy_bbox           UNSUPPORTED 3  worker_a unsupported
-
-The chamfered-corners variant is the only current mis-PASS: four angled
-chamfer planes exist in the observed manifest but no check accounts for
-them. It is marked xfail(strict=True) so wiring the completeness check
-later flips it to xpass and forces the assertion update.
+Acceptance contract:
+- `completeness: "closed"` puts the sixth check into the verdict. All closed
+  violations must FAIL overall, even when their base checks are UNSUPPORTED
+  (closed completeness FAIL dominates UNSUPPORTED).
+- The default `completeness` is `"open"` (old specs omit the field). The open
+  verdicts use only the original five checks and must match the post-rebase
+  measured table:
+    baseline              PASS 0
+    pocket                UNSUPPORTED 3
+    boss                  UNSUPPORTED 3
+    chamfered_corners     UNSUPPORTED 3  (2A pre-rebase was PASS; the v0.4.1
+                                         fillet fix makes dimensions UNSUPPORTED)
+    internal_cavity       FAIL 1
+    pocket_coplanar_boss  UNSUPPORTED 3
+    wavy_bbox             UNSUPPORTED 3
+  The stage 2A mis-PASS xfail for chamfered_corners is replaced by a formal
+  closed-mode FAIL assertion.
 """
 
 from __future__ import annotations
@@ -30,10 +33,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import jsonschema
 import pytest
 
-from cad_witness.engine import load_spec_binding, verify_step
-from cad_witness.report_schema import serialize_report_json
+from cad_witness.report_schema import export_report_json_schema
 
 PY = sys.executable
 
@@ -150,9 +153,41 @@ _GENERATORS: dict[str, str] = {
         + "part = cut_holes(BRepAlgoAPI_Cut(plate, BRepAlgoAPI_Common(wave, prism).Shape()).Shape())\n"
         + "write(part, sys.argv[1])\n"
     ),
+    # Small adversarial feature: 1 x 1 x 0.5 mm pit in the top face.
+    "small_pit": (
+        PRELUDE + BASE_PLATE
+        + "pit = BRepPrimAPI_MakeBox(gp_Pnt(35.0, 25.0, 11.5), 1.0, 1.0, 1.0).Shape()\n"
+        + "part = cut_holes(BRepAlgoAPI_Cut(plate, pit).Shape())\nwrite(part, sys.argv[1])\n"
+    ),
+    # Small adversarial feature: four vertical corner chamfers with 0.3 mm legs.
+    "fine_chamfer": (
+        PRELUDE + BASE_PLATE
+        + "part = cut_holes(plate)\n"
+        + "mk = BRepFilletAPI_MakeChamfer(part)\n"
+        + "edge_faces = IndexedDataMap_TopoDS_Shape_List_TopoDS_Shape_TopTools_ShapeMapHasher()\n"
+        + "TopExp.MapShapesAndAncestors_s(part, TopAbs_EDGE, TopAbs_FACE, edge_faces)\n"
+        + "explored = TopExp_Explorer(part, TopAbs_EDGE)\n"
+        + "while explored.More():\n"
+        + "    edge = TopoDS.Edge(explored.Current())\n"
+        + "    pa = BRep_Tool.Pnt_s(TopExp.FirstVertex_s(edge))\n"
+        + "    pb = BRep_Tool.Pnt_s(TopExp.LastVertex_s(edge))\n"
+        + "    vertical = abs(pa.Z() - pb.Z()) > 11.9 and abs(pa.X() - pb.X()) < 1e-9 and abs(pa.Y() - pb.Y()) < 1e-9\n"
+        + "    corner = (min(pa.X(), pb.X()) < 1e-9 or max(pa.X(), pb.X()) > 79.9) "
+        "and (min(pa.Y(), pb.Y()) < 1e-9 or max(pa.Y(), pb.Y()) > 59.9)\n"
+        + "    if vertical and corner:\n"
+        + "        mk.Add(0.3, 0.3, edge, TopoDS.Face(edge_faces.FindFromKey(edge).First()))\n"
+        + "    explored.Next()\n"
+        + "part = mk.Shape()\n"
+        + "part = cut_holes(part)\nwrite(part, sys.argv[1])\n"
+    ),
 }
 
-VARIANTS = tuple(_GENERATORS)
+ORIGINAL_VARIANTS = (
+    "baseline", "pocket", "boss", "chamfered_corners", "internal_cavity", "pocket_coplanar_boss", "wavy_bbox",
+)
+ADDED_VARIANTS = ("small_pit", "fine_chamfer")
+VARIANTS = ORIGINAL_VARIANTS + ADDED_VARIANTS
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _build_step(name: str, path: Path) -> None:
@@ -163,7 +198,7 @@ def _build_step(name: str, path: Path) -> None:
     assert result.returncode == 0, result.stderr[-800:]
 
 
-def _write_spec(path: Path) -> None:
+def _write_spec(path: Path, completeness: str | None = None) -> None:
     spec = {
         "schema_version": "0.1",
         "part_id": "CLOSED-WORLD-PROBE",
@@ -190,60 +225,126 @@ def _write_spec(path: Path) -> None:
             for i, (x, y) in enumerate(HOLES)
         ],
     }
+    if completeness is not None:
+        spec["completeness"] = completeness
     path.write_text(json.dumps(spec, indent=2), encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
 def probe_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory = tmp_path_factory.mktemp("closed_world_probe")
-    spec = directory / "shared.spec.json"
-    _write_spec(spec)
+    _write_spec(directory / "shared.open.spec.json")
+    _write_spec(directory / "shared.closed.spec.json", "closed")
     for name in VARIANTS:
         _build_step(name, directory / f"{name}.step")
     return directory
 
 
-def _run_cli(probe_dir: Path, variant: str) -> tuple[str, int, dict[str, str], str]:
-    step = probe_dir / f"{variant}.step"
-    spec = probe_dir / "shared.spec.json"
-    binding = load_spec_binding(spec)
-    report = verify_step(step, spec, deterministic=True, spec_binding=binding)
-    payload = json.loads(serialize_report_json(report, spec_binding=binding))
-    worker_a = report.worker_diagnostics["worker_a"].status
-    return payload["verdict"], payload["exit_code"], {k: v["status"] for k, v in payload["checks"].items()}, worker_a
+@pytest.fixture(scope="module")
+def cli_matrix(probe_dir: Path) -> dict[tuple[str, str], dict]:
+    results: dict[tuple[str, str], dict] = {}
+    for mode, variants in (("open", ORIGINAL_VARIANTS), ("closed", VARIANTS)):
+        spec = probe_dir / f"shared.{mode}.spec.json"
+        for variant in variants:
+            step = probe_dir / f"{variant}.step"
+            proc = subprocess.run(
+                [PY, "-m", "cad_witness.cli", "verify", str(step), "--spec", str(spec),
+                 "--json", "--deterministic"],
+                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=180,
+            )
+            assert proc.stdout, f"{mode}/{variant} produced no report; stderr={proc.stderr[-800:]}"
+            payload = json.loads(proc.stdout)
+            assert proc.returncode == payload["exit_code"], (
+                f"{mode}/{variant}: CLI exit {proc.returncode} != report exit {payload['exit_code']}; "
+                f"stderr={proc.stderr[-800:]}"
+            )
+            results[(mode, variant)] = payload
+    return results
 
 
-def test_baseline_passes_all_checks(probe_dir: Path) -> None:
-    verdict, exit_code, checks, worker_a = _run_cli(probe_dir, "baseline")
-    assert (verdict, exit_code) == ("PASS", 0)
-    assert set(checks.values()) == {"pass"}
-    assert worker_a == "ok"
+def _statuses(payload: dict) -> dict[str, str]:
+    return {name: check["status"] for name, check in payload["checks"].items()}
+
+
+def test_closed_baseline_passes_and_reports_manifest_evidence(cli_matrix) -> None:
+    payload = cli_matrix[("closed", "baseline")]
+    assert (payload["verdict"], payload["exit_code"]) == ("PASS", 0)
+    assert set(_statuses(payload).values()) == {"pass"}
+    completeness = payload["checks"]["completeness"]
+    assert completeness["mode"] == "closed"
+    assert completeness["status"] == "pass"
+    assert completeness["observation_source"] == "worker_b_brep_ocp"
+    assert "single-source" in completeness["source_limitation"]
+    assert completeness["unaccounted_area_mm2"] <= completeness["gate_mm2"]
+    assert len(completeness["intervals"]) == 4
+    assert all(item["status"] == "pass" for item in completeness["intervals"])
+    assert completeness["threshold_abs_mm2"] == 0.5
+    assert completeness["threshold_rel"] == 1e-4
+    jsonschema.validate(payload, export_report_json_schema())
+    supplement = payload["worker_diagnostics"]["worker_b"]["observation"]["supplement"]
+    manifest = supplement["surface_manifest"]
+    assert manifest["group_count"] == len(manifest["groups"]) > 0
+    assert manifest["total_area_mm2"] > 0
 
 
 @pytest.mark.parametrize(
-    "variant", ["pocket", "boss", "internal_cavity", "pocket_coplanar_boss", "wavy_bbox"],
+    "variant",
+    ["pocket", "boss", "chamfered_corners", "internal_cavity",
+     "pocket_coplanar_boss", "wavy_bbox", "small_pit", "fine_chamfer"],
 )
-def test_currently_rejected_variants_stay_rejected(probe_dir: Path, variant: str) -> None:
-    """Variants the current pipeline already rejects: freeze the current verdict.
-
-    A future completeness check must keep rejecting these parts; the exact
-    status (FAIL vs UNSUPPORTED) may change when the check lands, so the
-    assertion pins only the rejection, not the exit code.
-    """
-    verdict, _, _, _ = _run_cli(probe_dir, variant)
-    assert verdict in {"FAIL", "UNSUPPORTED"}, f"{variant} unexpectedly accepted: {verdict}"
-
-
-@pytest.mark.xfail(
-    strict=True, reason="chamfered corners are a mis-accepted closed-world violation; "
-    "expected FAIL once the completeness check is wired",
-)
-def test_chamfered_corners_is_rejected(probe_dir: Path) -> None:
-    """MIS-ACCEPTANCE today (PASS/exit 0). The observed manifest carries four
-    angled chamfer plane groups that no check accounts for. strict xfail: when
-    the completeness check lands this xpasses and the pin must flip to FAIL."""
-    verdict, exit_code, checks, worker_a = _run_cli(probe_dir, "chamfered_corners")
-    assert verdict == "FAIL", (
-        f"mis-acceptance fixed unexpectedly: {verdict}/{exit_code}, "
-        f"checks={checks}, worker_a={worker_a}"
+def test_closed_violations_fail(cli_matrix, variant: str) -> None:
+    payload = cli_matrix[("closed", variant)]
+    checks = _statuses(payload)
+    assert payload["verdict"] == "FAIL", f"{variant} closed unexpectedly {payload['verdict']}: {checks}"
+    assert payload["exit_code"] == 1
+    assert checks["completeness"] == "fail", f"{variant} closed completeness did not fail: {checks}"
+    assert payload["checks"]["completeness"]["unaccounted_area_mm2"] > (
+        payload["checks"]["completeness"]["gate_mm2"]
     )
+    if variant in {"pocket", "boss", "pocket_coplanar_boss", "chamfered_corners"}:
+        # Closed-mode completeness FAIL must dominate base-check UNSUPPORTED.
+        assert "unsupported" in checks.values()
+
+
+def test_chamfered_corners_closed_fails_overriding_unsupported_dimensions(cli_matrix) -> None:
+    """Stage 2A xfail flipped: real STEP chamfer is now rejected in closed mode.
+
+    After the rebase onto v0.4.1 the base dimensions check already returns
+    UNSUPPORTED for the chamfered outline; closed completeness supplies the
+    confirmed FAIL that makes the overall verdict FAIL.
+    """
+    payload = cli_matrix[("closed", "chamfered_corners")]
+    checks = _statuses(payload)
+    assert checks["dimensions"] == "unsupported"
+    assert checks["completeness"] == "fail"
+    assert payload["verdict"] == "FAIL"
+
+
+@pytest.mark.parametrize(("variant", "expected_verdict", "expected_exit"), [
+    ("baseline", "PASS", 0),
+    ("pocket", "UNSUPPORTED", 3),
+    ("boss", "UNSUPPORTED", 3),
+    # Measured post-rebase table: the v0.4.1 fillet/exterior outline fix makes
+    # dimensions UNSUPPORTED. The 2A pre-rebase PASS no longer holds; the
+    # default open mode still does not add a completeness FAIL for chamfers.
+    ("chamfered_corners", "UNSUPPORTED", 3),
+    ("internal_cavity", "FAIL", 1),
+    ("pocket_coplanar_boss", "UNSUPPORTED", 3),
+    ("wavy_bbox", "UNSUPPORTED", 3),
+])
+def test_open_default_preserves_original_five_check_verdicts(
+    cli_matrix, variant: str, expected_verdict: str, expected_exit: int,
+) -> None:
+    payload = cli_matrix[("open", variant)]
+    checks = _statuses(payload)
+    assert (payload["verdict"], payload["exit_code"]) == (expected_verdict, expected_exit)
+    completeness = payload["checks"]["completeness"]
+    assert completion_status(completeness) == ("open", "not_verified")
+    if variant == "baseline":
+        assert {name: status for name, status in checks.items() if name != "completeness"} == {
+            name: "pass" for name in ("dimensions", "hole_positions", "hole_diameters", "topology", "solid_validity")
+        }
+
+
+def completion_status(completeness: dict) -> tuple[str, str]:
+    return completeness["mode"], completeness["status"]

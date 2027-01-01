@@ -17,6 +17,7 @@ from cad_witness.report_schema import (
     PASS_DEPENDENCIES,
     WORKER_VERSIONS,
     BatchVerificationReport,
+    CompletenessCheck,
     DimensionsCheck,
     FiveChecks,
     HoleDiametersCheck,
@@ -45,6 +46,11 @@ def _make_report(
     deterministic: bool = True,
 ) -> VerificationReport:
     reasons = ["Fixture failure" if status == CheckStatus.FAIL else None for status in statuses]
+    check_kwargs = {}
+    if verdict == Verdict.INTERNAL_ERROR:
+        check_kwargs["completeness"] = CompletenessCheck(
+            status=CheckStatus.NOT_RUN, mode="open", reason="Fixture not run",
+        )
     return VerificationReport(
         deterministic=deterministic,
         inputs=InputProvenance(
@@ -62,6 +68,7 @@ def _make_report(
             hole_diameters=HoleDiametersCheck(status=statuses[2], reason=reasons[2]),
             topology=TopologyCheck(status=statuses[3], reason=reasons[3]),
             solid_validity=SolidValidityCheck(status=statuses[4], reason=reasons[4]),
+            **check_kwargs,
         ),
         worker_diagnostics={} if verdict == Verdict.INTERNAL_ERROR else {
             "worker_a": WorkerDiagnostic(worker="worker_a_cadparts", ran=True, status="ok", exit_code=0),
@@ -130,7 +137,7 @@ def test_deterministic_json_is_byte_identical_and_validates_schema() -> None:
     jsonschema.validate(instance=json.loads(s1), schema=_REPORT_SCHEMA)
 
 
-_REPORT_SCHEMA = json.loads((Path(__file__).parents[1] / "schemas/report.v0.1.schema.json").read_text(encoding="utf-8"))
+_REPORT_SCHEMA = json.loads((Path(__file__).parents[1] / "schemas/report.v0.2.schema.json").read_text(encoding="utf-8"))
 
 
 def _pass_data() -> dict:
@@ -164,8 +171,9 @@ def _pass_data() -> dict:
         ),
     )
     checks = data["checks"]
-    for check in checks.values():
-        check["status"] = "pass"
+    for name, check in checks.items():
+        if name != "completeness":
+            check["status"] = "pass"
 
     def item(name, expected=1, actual=1):
         return dict(name=name, status="pass", expected=expected, actual=actual, delta=0,
@@ -201,6 +209,7 @@ def _pass_data() -> dict:
 def _input_error_data() -> dict:
     data = _make_report((CheckStatus.NOT_RUN,) * 5, Verdict.UNSUPPORTED, 3).model_dump(mode="json")
     data.update(verdict="INPUT_ERROR", exit_code=2, errors=[dict(code="BAD_STEP", message="Invalid STEP")])
+    data["checks"]["completeness"].update(status="not_run", reason="Fixture not run")
     return data
 
 
@@ -1281,7 +1290,9 @@ def _make_hole_observations_insufficient(data, incomplete):
 def test_incomplete_worker_observations_allow_unsupported_without_inferring_missing_hole(batch, incomplete):
     data = _pass_data()
     data.update(verdict="UNSUPPORTED", exit_code=3)
-    for check in data["checks"].values():
+    for name, check in data["checks"].items():
+        if name == "completeness":
+            continue
         check.clear()
         check["status"] = "unsupported"
     _make_hole_observations_insufficient(data, incomplete)
@@ -1491,7 +1502,6 @@ def test_unverified_hole_entry_cannot_claim_a_source_index():
 
 
 def test_pure_v01_report_omits_recessed_defaults_and_stays_bidirectional_compatible():
-    import subprocess
 
     data, binding = _two_hole_data()
     # Explicitly populate default recessed keys on dict-backed raw_holes to verify stripping.
@@ -1535,14 +1545,6 @@ def test_pure_v01_report_omits_recessed_defaults_and_stays_bidirectional_compati
     for raw in batch_raw:
         assert raw_recess.isdisjoint(raw)
 
-    repo_root = Path(__file__).parents[1]
-    proc = subprocess.run(
-        ["git", "-C", str(repo_root), "show", "58e267d:schemas/report.v0.1.schema.json"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
-    if proc.returncode == 0:
-        frozen_v01_schema = json.loads(proc.stdout)
-        jsonschema.validate(serialized, frozen_v01_schema)
+    assert serialized["schema_version"] == "0.2"
+    assert serialized["checks"]["completeness"]["mode"] == "open"
+    assert serialized["checks"]["completeness"]["status"] == "not_verified"
