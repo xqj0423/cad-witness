@@ -9,8 +9,8 @@ which area is unaccounted.
 Matching semantics:
 - A candidate observation must first satisfy the signature-parameter
   windows (normal/offset/axis/axis-point/radius/semi-angle as declared
-  per expected group; plane offset and cylinder axis-point windows come
-  from the spec tolerances).
+  per expected group; plane offset, hole axis angle, and cylinder
+  axis-point windows come from the spec tolerances).
 - Then the observed group's area must lie inside the expected area
   interval. Excess above the interval is decision-bearing unaccounted
   area. Deficit below the interval is recorded separately as evidence;
@@ -43,7 +43,7 @@ import math
 from dataclasses import dataclass, field
 
 from .surface_expectations import ExpectedGroup, WholePartExpectations
-from .surface_signature import SurfaceGroup, SurfaceManifest
+from .surface_signature import SurfaceGroup, SurfaceManifest, Vec3
 
 UNACCOUNTED_AREA_ABS_MM2: float = 0.5
 UNACCOUNTED_AREA_REL: float = 1e-4
@@ -76,6 +76,17 @@ class MatchResult:
     tiny_face_total_area_mm2: float = 0.0
 
 
+def _axis_within(observed: Vec3, nominal: Vec3, tolerance_deg: float | None) -> bool:
+    if not tolerance_deg:
+        return tuple(round(c, 12) for c in observed) == tuple(round(c, 12) for c in nominal)
+    x, y, z = observed
+    u, v, w = nominal
+    cross_norm = math.hypot(y * w - z * v, z * u - x * w, x * v - y * u)
+    # An axis is an undirected line. atan2 retains resolution near zero tilt.
+    dot = abs(x * u + y * v + z * w)
+    return (cross_norm != 0 or dot != 0) and math.degrees(math.atan2(cross_norm, dot)) <= tolerance_deg
+
+
 def _windows_hit(observed: SurfaceGroup, expected: ExpectedGroup) -> bool:
     """Do the observed canonical parameters fall inside every declared window?"""
     signature = observed.signature
@@ -92,11 +103,7 @@ def _windows_hit(observed: SurfaceGroup, expected: ExpectedGroup) -> bool:
         if not in_window:
             return False
     if expected.axis is not None:
-        if signature.axis is None:
-            return False
-        observed_axis = tuple(round(c, 12) for c in signature.axis)
-        expected_axis = tuple(round(c, 12) for c in expected.axis)
-        if observed_axis != expected_axis:
+        if signature.axis is None or not _axis_within(signature.axis, expected.axis, expected.axis_tolerance_deg):
             return False
     if expected.axis_point_mm is not None:
         if signature.axis_point_mm is None:

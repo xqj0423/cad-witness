@@ -300,8 +300,10 @@ from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
 from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
 plate = BRepPrimAPI_MakeBox(60.0, 60.0, 10.0).Shape()
-d = gp_Dir(0.5, 0.0, math.cos(math.radians(30.0)))
-start = gp_Pnt(24.0 - 15.0 * 0.5, 30.0, 5.0 - 15.0 * math.cos(math.radians(30.0)))
+angle = math.radians(json.loads(sys.argv[2]).get("tilt_deg", 30.0))
+s, c = math.sin(angle), math.cos(angle)
+d = gp_Dir(s, 0.0, c)
+start = gp_Pnt(24.0 - 15.0 * s, 30.0, 5.0 - 15.0 * c)
 hole = BRepPrimAPI_MakeCylinder(gp_Ax2(start, d), 5.0, 30.0).Shape()
 part = BRepAlgoAPI_Cut(plate, hole).Shape()
 w = STEPControl_Writer(); w.Transfer(part, STEPControl_AsIs); w.Write(sys.argv[1])

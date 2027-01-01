@@ -51,6 +51,7 @@ def _interval(
     elif low - guard <= actual <= high + guard:
         status = CheckStatus.PASS
     else:
+        # The rounded outside distance and shifted bounds can disagree at the guard.
         status = CheckStatus.UNSUPPORTED
     return CompletenessIntervalEvidence(
         name=name, actual=actual, expected_low=low, expected_high=high, guard_mm=guard,
@@ -94,8 +95,10 @@ def evaluate_completeness(
     ]
     if result.ambiguous:
         status, reason = CheckStatus.UNSUPPORTED, "; ".join(result.ambiguous)
+    elif any(item.actual is None for item in intervals):
+        status, reason = CheckStatus.UNSUPPORTED, "A whole-part measurement is missing"
     elif any(item.status == CheckStatus.UNSUPPORTED for item in intervals):
-        status, reason = CheckStatus.UNSUPPORTED, "A whole-part measurement straddles the conservative interval"
+        status, reason = CheckStatus.UNSUPPORTED, "Rounded comparisons straddle a whole-part interval guard"
     elif result.unaccounted_area_mm2 > result.gate_mm2 + 1e-12:
         status = CheckStatus.FAIL
         reason = (

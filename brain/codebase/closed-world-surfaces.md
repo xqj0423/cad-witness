@@ -106,10 +106,12 @@
   verdict unchanged (determined by the five base checks); closed =>
   unaccounted over gate or interval outside beyond guard => FAIL;
   ambiguous assignment, derivation unsupported, missing manifest, Worker B
-  failure, or interval straddling the guard => UNSUPPORTED; otherwise PASS.
+  failure, missing whole-part measurement, or rounded comparisons
+  straddling an interval guard => UNSUPPORTED; otherwise PASS.
   Aggregate priority still FAIL > UNSUPPORTED > PASS, and in closed mode
   completeness FAIL dominates base UNSUPPORTED (pocket/boss/chamfered/
   coplanar now overall FAIL).
+  `INTERNAL_ERROR` has exit code `4`.
 - Real-STEP closed acceptance (2027-01-01): baseline PASS; pocket, boss,
   chamfered_corners, pocket_coplanar_boss, wavy_bbox, internal_cavity,
   small_pit (1x1x0.5 top pit), fine_chamfer (0.3 mm four corners) all FAIL.

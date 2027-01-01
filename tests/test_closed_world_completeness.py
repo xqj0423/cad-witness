@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from closed_world_fixtures import generate_step
 from pydantic import ValidationError
 from test_closed_world_expectations import (
     _manifest,
@@ -25,7 +26,8 @@ from test_closed_world_expectations import (
 from test_report_schema import _pass_data, _valid_rect_spec
 
 from cad_witness.completeness import evaluate_completeness
-from cad_witness.constants import CheckStatus
+from cad_witness.constants import CheckStatus, ExitCode, Verdict
+from cad_witness.engine import verify_step
 from cad_witness.observations import WorkerBObservation
 from cad_witness.report_schema import (
     SpecBinding,
@@ -38,6 +40,7 @@ from cad_witness.report_schema import (
 from cad_witness.spec_schema import SpecificationV01, parse_spec_bytes
 from cad_witness.surface_expectations import DerivationUnsupported, derive_expected_surfaces
 from cad_witness.surface_match import match_surfaces
+from cad_witness.workers import runner
 
 ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
@@ -290,3 +293,81 @@ def test_examples_open_default_unchanged_and_closed_flange_passes(
     assert payload["checks"]["completeness"]["status"] == completeness_status
     base = {name: check["status"] for name, check in payload["checks"].items() if name != "completeness"}
     assert set(base.values()) == {"pass"}
+
+
+def test_face_scan_fault_preserves_base_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    example = ROOT / "examples" / "flange_100x15_6h"
+    step = example / "flange_100x15_6h.step"
+    open_spec = example / "flange_100x15_6h.spec.json"
+    closed_spec = example / "flange_100x15_6h.closed.spec.json"
+    baseline = verify_step(step, open_spec, deterministic=True)
+    base_checks = baseline.checks.model_dump(exclude={"completeness"})
+    assert (baseline.verdict, baseline.exit_code) == (Verdict.PASS, ExitCode.PASS)
+    assert len(base_checks) == 5
+    assert all(check["status"] == CheckStatus.PASS for check in base_checks.values())
+
+    run = subprocess.run
+    fault_script = """
+from cad_witness.workers import face_scan, worker_b
+
+def fail_scan(shape):
+    raise RuntimeError("injected face_scan failure")
+
+face_scan.scan_faces = fail_scan
+raise SystemExit(worker_b.main())
+"""
+
+    def run_with_scan_fault(args, **kwargs):
+        if args[1:] == ["-m", "cad_witness.workers.worker_b"]:
+            args = [args[0], "-c", fault_script]
+        return run(args, **kwargs)
+
+    monkeypatch.setattr(runner.subprocess, "run", run_with_scan_fault)
+    fault_open = verify_step(step, open_spec, deterministic=True)
+    fault_closed = verify_step(step, closed_spec, deterministic=True)
+    worker = baseline.worker_diagnostics["worker_b"]
+    expected_observation = worker.observation
+    assert expected_observation["supplement"]["surface_manifest"] is not None
+    for report in (fault_open, fault_closed):
+        worker = report.worker_diagnostics["worker_b"]
+        assert worker.status == "ok"
+        supplement = worker.observation["supplement"]
+        assert supplement["surface_manifest"] is None
+        assert supplement == (expected_observation["supplement"] | {"surface_manifest": None})
+        assert report.checks.model_dump(exclude={"completeness"}) == base_checks
+    assert fault_open.checks.completeness.status == CheckStatus.NOT_VERIFIED
+    assert (fault_open.verdict, fault_open.exit_code) == (baseline.verdict, baseline.exit_code)
+    assert fault_closed.checks.completeness.status == CheckStatus.UNSUPPORTED
+    assert "requires the Worker B surface manifest" in fault_closed.checks.completeness.reason
+    assert (fault_closed.verdict, fault_closed.exit_code) == (Verdict.UNSUPPORTED, ExitCode.UNSUPPORTED)
+
+
+@pytest.mark.parametrize(("tilt_deg", "completeness_status", "verdict"), [
+    (-0.05, CheckStatus.PASS, Verdict.UNSUPPORTED),
+    (-0.2, CheckStatus.FAIL, Verdict.FAIL),
+])
+def test_closed_through_hole_axis_window(
+    tmp_path: Path, tilt_deg: float, completeness_status: CheckStatus, verdict: Verdict,
+) -> None:
+    step = tmp_path / "tilted.step"
+    generate_step("tilted_cyl_hole", step, tilt_deg=tilt_deg)
+    spec_data = _plate_spec([
+        {"id": "H1", "x_mm": 24.0, "y_mm": 30.0, "axis": "+Z", "diameter_mm": 10.0, "kind": "through"},
+    ]).model_dump(exclude_none=True)
+    spec_data["dimensions"].update(length_x_mm=60.0, thickness_mm=10.0)
+    spec_data["hole_tolerances"]["angle_deg"] = 0.1
+    spec_data["completeness"] = "closed"
+    spec = tmp_path / "tilted.spec.json"
+    spec.write_text(json.dumps(spec_data), encoding="utf-8")
+
+    report = verify_step(step, spec, deterministic=True)
+    check = report.checks.completeness
+    assert report.checks.hole_positions.status == CheckStatus.UNSUPPORTED
+    assert check.status == completeness_status
+    assert report.verdict == verdict
+    cylinders = [group for group in check.unaccounted_groups if group.surface_type == "cylinder"]
+    if completeness_status == CheckStatus.PASS:
+        assert not cylinders
+    else:
+        assert len(cylinders) == 1
+        assert check.unaccounted_area_mm2 > check.gate_mm2

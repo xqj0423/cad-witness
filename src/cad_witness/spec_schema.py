@@ -634,6 +634,10 @@ class SpecificationV01(BaseModel):
     def effective_angle_tolerance(self, hole: HoleSpec) -> float | None:
         if hole.kind != "countersink":
             return None
+        return self.effective_axis_tolerance(hole)
+
+    def effective_axis_tolerance(self, hole: HoleSpec) -> float | None:
+        """Resolve the closed-world hole axis tolerance in degrees."""
         if hole.angle_tolerance_deg is not None:
             return hole.angle_tolerance_deg
         return self.hole_tolerances.angle_deg if self.hole_tolerances else None

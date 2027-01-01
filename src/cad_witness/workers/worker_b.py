@@ -478,7 +478,7 @@ def _pkg_versions() -> dict[str, str]:
 
 
 def _surface_manifest(shape: Any, digest: str):
-    """Closed-world per-face manifest. Observation only; may never gate a verdict."""
+    """Collect the optional per-face observation for closed completeness."""
     from ..surface_signature import build_manifest
     from .face_scan import scan_faces
 
@@ -630,7 +630,10 @@ def _run_ocp_supplement(shape: Any, *, step_digest: str = "") -> WorkerBSuppleme
     if any(h.kind == "unclassified" for h in raw_holes):
         raw_holes = _join_recesses(hole_walls, raw_holes, transitions, edge_faces, bottom_z, top_z)
 
-    manifest = _surface_manifest(shape, step_digest)
+    try:
+        manifest = _surface_manifest(shape, step_digest)
+    except Exception:
+        manifest = None
 
     return WorkerBSupplement(
         solid_shell_count=solid_shell_count,

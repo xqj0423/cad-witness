@@ -80,6 +80,7 @@ class ExpectedGroup:
     area_mm2: Interval = Interval(0.0, 0.0)
     label: str = ""
     notes: tuple[str, ...] = field(default_factory=tuple)
+    axis_tolerance_deg: float | None = None
 
 
 @dataclass
@@ -280,6 +281,7 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
         square = _position_square(pos_tol)
         groups.append(ExpectedGroup(
             kind="cylinder", subtype="cylinder", axis=(0.0, 0.0, 1.0),
+            axis_tolerance_deg=spec.effective_axis_tolerance(hole),
             axis_point_mm=(
                 Interval(hole.x_mm - square, hole.x_mm + square),
                 Interval(hole.y_mm - square, hole.y_mm + square),
@@ -309,6 +311,7 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
             floor_z = Interval(depth.low, depth.high)
         groups.append(ExpectedGroup(
             kind="cylinder", subtype="cylinder", axis=(0.0, 0.0, 1.0),
+            axis_tolerance_deg=spec.effective_axis_tolerance(hole),
             axis_point_mm=(
                 Interval(hole.x_mm - square, hole.x_mm + square),
                 Interval(hole.y_mm - square, hole.y_mm + square),
@@ -328,6 +331,7 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
     # Counterbores: pilot wall + recess wall + annular shoulder.
     for hole in counterbore:
         pos_tol, dia_tol, depth_tol = spec.effective_hole_tolerances(hole)
+        axis_tol = spec.effective_axis_tolerance(hole)
         assert dia_tol is not None and depth_tol is not None and hole.counterbore_diameter_mm is not None
         pilot_r = hole.diameter_mm / 2
         recess_r = hole.counterbore_diameter_mm / 2
@@ -343,6 +347,7 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
             Interval(recess_depth.low, recess_depth.high)
         groups.append(ExpectedGroup(
             kind="cylinder", subtype="cylinder", axis=(0.0, 0.0, 1.0),
+            axis_tolerance_deg=axis_tol,
             axis_point_mm=(
                 Interval(hole.x_mm - square, hole.x_mm + square),
                 Interval(hole.y_mm - square, hole.y_mm + square),
@@ -355,6 +360,7 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
         ))
         groups.append(ExpectedGroup(
             kind="cylinder", subtype="cylinder", axis=(0.0, 0.0, 1.0),
+            axis_tolerance_deg=axis_tol,
             axis_point_mm=(
                 Interval(hole.x_mm - square, hole.x_mm + square),
                 Interval(hole.y_mm - square, hole.y_mm + square),
@@ -409,6 +415,7 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
         square = _position_square(pos_tol)
         groups.append(ExpectedGroup(
             kind="cone", subtype="cone", axis=(0.0, 0.0, 1.0),
+            axis_tolerance_deg=angle_tol,
             axis_point_mm=(
                 Interval(hole.x_mm - square, hole.x_mm + square),
                 Interval(hole.y_mm - square, hole.y_mm + square),
@@ -421,6 +428,7 @@ def derive_expected_surfaces(spec: SpecificationV01) -> WholePartExpectations:
         ))
         groups.append(ExpectedGroup(
             kind="cylinder", subtype="cylinder", axis=(0.0, 0.0, 1.0),
+            axis_tolerance_deg=angle_tol,
             axis_point_mm=(
                 Interval(hole.x_mm - square, hole.x_mm + square),
                 Interval(hole.y_mm - square, hole.y_mm + square),
