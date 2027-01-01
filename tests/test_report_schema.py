@@ -143,7 +143,11 @@ def _pass_data() -> dict:
             runtime_versions=dict.fromkeys(packages, "1.2.3"),
         )
     data["worker_diagnostics"]["worker_a"]["observation"] = dict(
-        solids=1, valid=True, holes=[], outline=dict(planes_z=[0, 12]),
+        solids=1, valid=True, holes=[], outline=dict(
+            planes_z=[0, 12], profiles=[
+                dict(type="polygon", vertices=[[0, 0], [80, 0], [80, 60], [0, 60]]) for _ in range(2)
+            ],
+        ),
     )
     data["worker_diagnostics"]["worker_b"]["observation"] = dict(
         inspection=dict(
@@ -348,7 +352,10 @@ def _hole_data() -> dict:
     checks = data["checks"]
     for worker in data["worker_diagnostics"].values():
         worker["observed_hole_count"] = 1
-    _worker_a(data)["holes"] = [dict(type="blind", x=60, y=30, axis=[0, 0, 1], opening="+Z", diameter=8, depth=6)]
+    _worker_a(data)["holes"] = [dict(
+        type="blind", x=60, y=30, axis=[0, 0, 1], opening="+Z", diameter=8, depth=6, through=False,
+        stages=[dict(x=60, y=30, axis_drift_mm=0, diameter=8, depth=6, z_min=6, z_max=12, faces=[1])],
+    )]
     _worker_b(data)["supplement"]["raw_holes"] = [_raw_hole()]
     checks["hole_positions"].update(expected_count=1, actual_count=1, holes=[dict(
         hole_id="H2", kind="blind", status="pass", expected_xy_mm=[60, 30], actual_xy_mm=[60, 30],
@@ -827,7 +834,10 @@ def _two_hole_data():
     positions.update(expected_count=2, actual_count=2)
     for worker in data["worker_diagnostics"].values():
         worker["observed_hole_count"] = 2
-    _worker_a(data)["holes"].append(dict(type="through", x=20, y=30, axis=[0, 0, 1], diameter=10, depth=12))
+    _worker_a(data)["holes"].append(dict(
+        type="through", x=20, y=30, axis=[0, 0, 1], diameter=10, depth=12, through=True,
+        stages=[dict(x=20, y=30, axis_drift_mm=0, diameter=10, depth=12, z_min=0, z_max=12, faces=[2])],
+    ))
     through = _raw_hole(x=20, diameter=10)
     through.update(kind="through", depth_mm=12, z_min_mm=0, opening=None)
     _worker_b(data)["supplement"]["raw_holes"].insert(0, through)
@@ -1051,6 +1061,10 @@ def test_valid_traceable_fail_reports_with_open_or_free_shells_still_pass_valida
         if item["name"] == "closed_shell" and not closed:
             item.update(status="fail", actual=False, delta=-1)
     data["checks"]["solid_validity"].update(status="unsupported", items=[], measured={})
+    # Preserve the independent topology FAIL without claiming hole or dimension
+    # evidence from open shells or multiple solids.
+    data["checks"]["dimensions"].update(status="unsupported", items=[])
+    _set_hole_checks_unsupported(data, "No complete same-STEP single-solid evidence")
     report = VerificationReport.model_validate(data)
     target, kwargs = _bound_target(report, _rect_binding(), batch)
     validate_report_strict(target, **kwargs)
@@ -1394,10 +1408,20 @@ def test_report_invariants_are_uniform_across_overall_verdicts(verdict, code, in
     data, binding = _two_hole_data()
     data.update(verdict=verdict, exit_code=code)
     if verdict == "FAIL":
-        validity = data["checks"]["solid_validity"]
-        validity["status"] = "fail"
-        validity["items"][1].update(status="fail", actual=0, delta=0)
-        validity["measured"]["volume_mm3"] = _worker_b(data)["inspection"]["volume_mm3"] = 0
+        # A confirmed envelope FAIL can coexist with valid hole evidence;
+        # zero-volume geometry cannot, under the shared admission rule.
+        dimensions = data["checks"]["dimensions"]
+        dimensions["status"] = "fail"
+        for item in dimensions["items"]:
+            if item["name"] in {"length_x", "bbox_max_x"}:
+                item.update(status="fail", actual=80.1, delta=0.1)
+        for profile in _worker_a(data)["outline"]["profiles"]:
+            for vertex in profile["vertices"]:
+                if vertex[0] == 80:
+                    vertex[0] = 80.1
+        box = _worker_b(data)["inspection"]["bbox_mm"]
+        box["max_mm"][0] = box["size_mm"][0] = 80.1
+        _worker_b(data)["supplement"]["exact_bbox_max_mm"][0] = 80.1
     elif verdict == "UNSUPPORTED":
         data["checks"]["topology"].update(status="unsupported", items=[])
     if not tampered:

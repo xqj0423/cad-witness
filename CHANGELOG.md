@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- Closed a false PASS for notched plates with the same bounding box as a declared rectangle: both end caps must be true four-corner axis-aligned rectangles for dimensions to PASS.
+- Preserve independently corroborated hole position and diameter evidence when a rounded outer outline is unsupported, so a misplaced through-hole can still FAIL and identify its signed delta; a correct rounded plate remains UNSUPPORTED overall because corner-radius specifications are not supported.
+- Rounded outlines admit only complete through-holes clear of the corners. Blind and recessed holes on rounded plates and unresolved or conflicting hole evidence remain UNSUPPORTED.
+- All 638 local tests passed, including 10 real stdio MCP tests. The 56 held-out cases were not rerun.
+
 ## 0.4.0
 
 - Added the optional stdio MCP server `cad-witness-mcp` with `verify_step`, `get_capabilities`, and the `cad-witness://spec-schema` resource; install with `pip install "cad-witness[mcp]"`.

@@ -8,8 +8,8 @@ from functools import cache
 from itertools import islice
 
 from .constants import CheckStatus
-from .matching import MAX_TIED_ASSIGNMENTS, HoleMatchingError, ObservedHole, reconcile_holes, tied_assignments
-from .observations import RECESSED_KINDS, WorkerAObservation, WorkerBObservation
+from .matching import MAX_TIED_ASSIGNMENTS, HoleMatchingError, ObservedHole, tied_assignments
+from .observations import RECESSED_KINDS, WorkerAObservation, WorkerBObservation, rectangular_cap_profiles
 from .report_schema import (
     MULTISOLID_HOLE_CHECK_REASON,
     DimensionsCheck,
@@ -40,6 +40,7 @@ from .report_schema import (
     canonical_radial_delta,
     canonical_scalar_delta,
     derive_spec_expectations,
+    eligible_hole_pairs,
     record_confirmed_zero_holes,
 )
 from .spec_schema import SpecificationV01
@@ -162,6 +163,13 @@ def _dimensions(spec: SpecificationV01, a: WorkerAObservation, b: WorkerBObserva
         or not has_profile_measurements
     ):
         result.reason = f"Worker A did not observe the required {profile_type} external cap outlines"
+        return result
+
+    if not flange and (not rectangular_cap_profiles(a.outline) or cylinders):
+        result.reason = "Rectangular plate requires matching four-sided, axis-aligned exterior caps"
+        return result
+    if b.has_unresolved_fillet_arcs:
+        result.reason = "Unresolved exterior arcs prevent a dimensions PASS"
         return result
 
     result.items = [MeasurementItem(name=name, status=PASS) for name in nominal]
@@ -466,11 +474,8 @@ def evaluate_checks(
             _unsupported_holes(checks, reason)
             return
         checks.dimensions = _dimensions(spec, a, b)
-        if b.has_unresolved_fillet_arcs:
-            _unsupported_holes(checks, "Observed fillet arcs are outside the supported hole verification scope")
-            return
         try:
-            observed = reconcile_holes(a.holes, supplement.raw_holes)
+            observed = eligible_hole_pairs(inputs, diagnostics, a, b)
             if spec.holes and not observed:
                 record_confirmed_zero_holes(spec, inputs, diagnostics, checks)
                 return

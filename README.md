@@ -22,6 +22,9 @@ The verifier covers rectangular plates and circular flanges in millimeters with 
 
 A `PASS` applies only to the specified local geometry checks and tolerances. Overall design correctness, structural strength, manufacturability, assembly fit, and GD&T compliance remain outside its scope. Optional items omitted from the spec are marked `not_verified`.
 
+For rounded outer outlines, hole positions and diameters can be judged independently, but a plate with otherwise conforming holes remains UNSUPPORTED overall because corner-radius specifications are not yet supported.
+This is limited to complete through-holes clear of the corners; blind holes, counterbores, and countersinks on rounded plates remain UNSUPPORTED.
+
 Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses. CAD Witness makes no claim of independent geometry kernels, SolidWorks compatibility, or native SolidWorks editability.
 
 ## Install
@@ -123,7 +126,7 @@ A `PASS` proves only the five declared checks under the supplied specification a
 
 ## GitHub Action
 
-Use the v0.4.0 Action on Windows and Linux runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
+Use the v0.4.1 Action on Windows and Linux runners. Other runner operating systems return exit code `2`. The first run can take several minutes to install the geometry dependencies. Later runs can reuse pip's download cache.
 
 ```yaml
 name: Verify delivered STEP
@@ -139,7 +142,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: xqj0423/cad-witness@v0.4.0
+      - uses: xqj0423/cad-witness@v0.4.1
         with:
           spec-path: demo/counterbore/plate_4x_counterbore.spec.json
           step-path: demo/counterbore/plate_cb10_depth5.step
@@ -175,8 +178,8 @@ Replace the demo paths with files in your checked-out repository. Relative paths
 
 The job summary shows the verdict and the total and failed findings across all reported parts. Findings are measurement, hole and extra-hole entries. If the report cannot be read, the summary shows the exit code alone.
 
-## v0.4.0 validation
+## v0.4.1 validation
 
-CI runs the full suite (623 collected tests) and four GitHub Action self-tests on each supported runner. The self-tests cover a conforming STEP file under a path with spaces and Chinese characters, a nonconforming file, a missing input, and report upload when a mismatch is allowed. The 56 held-out cases were not rerun.
+CI runs the full suite (638 collected tests) and four GitHub Action self-tests on each supported runner. The self-tests cover a conforming STEP file under a path with spaces and Chinese characters, a nonconforming file, a missing input, and report upload when a mismatch is allowed. The 56 held-out cases were not rerun.
 
 See the [release notes](RELEASE_NOTES.md) for the validation breakdown and the [changelog](CHANGELOG.md) for changes by version. See the [third-party notices](THIRD-PARTY-NOTICES) for dependencies and calibration credits, and the [license](LICENSE) for the CAD Witness software.
