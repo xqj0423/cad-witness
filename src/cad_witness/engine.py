@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata
 import platform
+import re
 import time
 from pathlib import Path
 from stat import S_ISREG
@@ -47,6 +48,24 @@ from .spec_schema import SpecificationV01, SpecValidationError, load_spec_file
 from .workers import run_worker_a, run_worker_b
 from .workers.reuse import BatchWorkers
 from .workers.runner import redact_local_text
+
+# Match entity names outside comments and quoted Part 21 values.
+_FACETED_ENTITY = re.compile(
+    rb"/\*.*?(?:\*/|\Z)|'(?:[^']++|'')*+(?:'|\Z)|\"[^\"]*(?:\"|\Z)"
+    rb"|(?P<marker>\bFACETED_BREP_SHAPE_REPRESENTATION)\b(?=\s*(?:(?>/\*.*?\*/)\s*)*\()",
+    re.IGNORECASE | re.DOTALL,
+)
+_FACETED_WARNING = (
+    "faceted_geometry: This STEP contains a faceted B-Rep, a polygonal approximation. "
+    "Faceted hole walls lack analytic cylindrical or conical surfaces, so the current method cannot verify "
+    "their positions or diameters. Re-export as analytic B-Rep STEP or rebuild the holes with analytic "
+    "cylindrical faces before verifying again. In a mixed model, rebuilt analytic holes can be checked "
+    "within the usual scope, and the remaining faceted geometry is still subject to the same limits."
+)
+
+
+def _has_faceted_brep_representation(step: bytes) -> bool:
+    return any(match["marker"] is not None for match in _FACETED_ENTITY.finditer(step))
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -362,6 +381,8 @@ def verify_step(
     if spec.completeness == "closed":
         statuses += (checks.completeness.status,)
     verdict, exit_code = aggregate_verdict(statuses)
+    if verdict == Verdict.UNSUPPORTED and step_raw is not None and _has_faceted_brep_representation(step_raw):
+        unverified_warnings.append(_FACETED_WARNING)
 
     report = build_bound_report(
         binding,
