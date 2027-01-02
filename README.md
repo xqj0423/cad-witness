@@ -33,6 +33,8 @@ This is limited to complete through-holes clear of the corners; blind holes, cou
 
 Both observation pipelines use the Open CASCADE (OCCT) kernel family in separate subprocesses. CAD Witness makes no claim of independent geometry kernels, SolidWorks compatibility, or native SolidWorks editability.
 
+Faceted or tessellated hole walls are polygonal approximations. The current checks need analytic cylindrical or conical surfaces to verify hole positions and diameters. Re-export as analytic B-Rep STEP or rebuild the holes with analytic cylindrical faces before verifying again. In a mixed model, analytic holes can be checked within the usual scope, and the remaining faceted geometry is still subject to the same limits. An `UNSUPPORTED` report with an explicit `FACETED_BREP_SHAPE_REPRESENTATION` entity includes a `faceted_geometry` warning in JSON and in the text summary (`verify --explain`).
+
 If you get an `UNSUPPORTED` verdict, open an issue using the [unsupported geometry template](https://github.com/xqj0423/cad-witness/issues/new?template=unsupported-geometry.yml).
 
 ## Completeness (closed-world surface accounting)

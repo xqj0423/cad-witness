@@ -323,7 +323,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify.add_argument("step", nargs="?", default=None, help="Path to STEP file (single mode).")
     p_verify.add_argument("--spec", nargs="?", const="", default=None, help="Path to JSON/YAML spec file.")
     p_verify.add_argument("--batch", nargs="?", const="", default=None, help="Path to batch manifest JSON file.")
-    p_verify.add_argument("--json", action="store_true", help="Emit canonical JSON report to stdout.")
+    output_format = p_verify.add_mutually_exclusive_group()
+    output_format.add_argument("--json", action="store_true", help="Emit canonical JSON report to stdout.")
+    output_format.add_argument(
+        "--explain", dest="json", action="store_false", help="Print the human-readable verification summary (default)."
+    )
     p_verify.add_argument("--output", default=None, help="Write canonical JSON report to file.")
     p_verify.add_argument(
         "--deterministic",

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added a `faceted_geometry` warning with re-export guidance for `UNSUPPORTED` faceted B-Rep STEP files in JSON reports and `verify --explain` output.
+
 ## 0.5.1
 
 - Added the MCP Registry ownership marker and `server.json` metadata for CAD Witness. Verification semantics are unchanged.
