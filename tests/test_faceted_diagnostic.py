@@ -11,7 +11,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
-from test_mcp_server import _payload, _run_with_client
+from test_mcp_server import DEFECTIVE_SPEC, DEFECTIVE_STEP, FLANGE_SPEC, FLANGE_STEP, _payload, _run_with_client
 from test_phase2_engine import _hole, _spec
 
 from cad_witness.engine import _has_faceted_brep_representation
@@ -99,3 +99,30 @@ def test_faceted_unsupported_mcp_full_report(faceted_spec, tmp_path):
     assert warning in payload["summary_text"]
     assert json.dumps(str(tmp_path))[1:-1] not in json.dumps(payload)
     assert tmp_path.as_posix() not in json.dumps(payload)
+
+
+@pytest.mark.parametrize(
+    ("step", "spec", "verdict", "exit_code"),
+    [(FLANGE_STEP, FLANGE_SPEC, "PASS", 0), (DEFECTIVE_STEP, DEFECTIVE_SPEC, "FAIL", 1)],
+)
+def test_faceted_marker_does_not_warn_on_supported_verdicts(tmp_path, step, spec, verdict, exit_code):
+    # Inject a detached representation into each analytic STEP fixture. The
+    # injection exercises the diagnostic gate without changing the solid geometry.
+    raw = step.read_bytes()
+    end_of_data = raw.rindex(b"ENDSEC;")
+    # Both fixtures use #11 for placement and #617 for the existing context.
+    marker = b"#99999 = " + MARKER + b"('',(#11),#617);\n"
+    marked = tmp_path / step.name
+    marked.write_bytes(raw[:end_of_data] + marker + raw[end_of_data:])
+    assert _has_faceted_brep_representation(marked.read_bytes())
+
+    command = [
+        sys.executable, "-m", "cad_witness.cli", "verify", str(marked),
+        "--spec", str(spec), "--deterministic", "--json",
+    ]
+    result = subprocess.run(command, capture_output=True, timeout=120)
+    assert result.returncode == exit_code
+    report = json.loads(result.stdout)
+    assert (report["verdict"], report["exit_code"]) == (verdict, exit_code)
+    assert all(not warning.startswith("faceted_geometry:") for warning in report["unverified_warnings"])
+    assert "faceted_geometry:" not in report["summary_text"]
